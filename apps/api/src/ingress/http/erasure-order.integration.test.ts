@@ -1764,6 +1764,35 @@ const CHAT_NAMING: Readonly<Record<string, Naming>> = {
       content: 'On Monday.',
     },
   ],
+  'a message that comes to name them by an edit': async (named) => [
+    'PATCH',
+    `/api/messages/${await aMessageOf(named, named.owner)}`,
+    { content: `@${named.person.username} when do we launch?` },
+  ],
+  'a thread of theirs resolved': async (named) => {
+    const parentId = await aMessageOf(named, named.person);
+    await madeBy(named, 'POST', `/api/channels/${named.workspace.channelId}/messages`, {
+      id: messageId(systemClock.now()),
+      parentId,
+      content: 'On Monday.',
+    });
+    return ['POST', `/api/messages/${parentId}/resolve`, {}];
+  },
+  'a reaction to a message of theirs': async (named) => [
+    'PUT',
+    `/api/messages/${await aMessageOf(named, named.person)}/reactions/${encodeURIComponent('👍')}`,
+    {},
+  ],
+  'a message of theirs pinned': async (named) => [
+    'PUT',
+    `/api/messages/${await aMessageOf(named, named.person)}/pin`,
+    {},
+  ],
+  'a message of theirs reported': async (named) => [
+    'POST',
+    `/api/messages/${await aMessageOf(named, named.person)}/report`,
+    { reason: 'spam' },
+  ],
 };
 
 /** What an owner does to a member of the workspace. */
@@ -1784,6 +1813,7 @@ const NAMING: readonly { readonly name: string; readonly needs?: string; readonl
 
 const ERASURE = 'the erasure of their account';
 const DELETION = 'the deletion of the workspace';
+const HANDOVER = 'the workspace handed to them';
 
 /** What ends somebody's place among the others, and what it answers. */
 const ENDINGS: Readonly<
@@ -1808,6 +1838,19 @@ const ENDINGS: Readonly<
         ),
     answers: 200,
   },
+  // Ends nobody's place, but has the workspace alone and then the accounts of its owners and of whom it is given to (#3198).
+  [HANDOVER]: {
+    ending:
+      ({ workspace, person }) =>
+      async () => {
+        const { cookie } = await aServerAdministrator();
+        return await answered(
+          post(`/api/server/workspaces/${workspace.id}/owner`, { userId: person.userId }, cookie),
+        );
+      },
+    // Its owners can sign in, which it finds once it holds them all.
+    answers: 403,
+  },
 };
 
 const NAMED_BARRIERS: Readonly<
@@ -1821,12 +1864,25 @@ const NAMED_BARRIERS: Readonly<
       .forUpdate()
       .execute(),
   'the person': async (holding, { person }) => await BARRIERS['the person'](holding, person),
+  // As somebody else's write that names them holds it: an ending stops here, and what names them goes on past it (#3198).
+  'the person, named by another': async (holding, { person }) =>
+    await holding
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', person.userId)
+      .forKeyShare()
+      .execute(),
+};
+
+/** Where each ending can be stopped. Only two of them take the person's account; the last is the one a hand-over is stopped at. */
+const stopsAt = (ending: string, barrier: string): boolean => {
+  if (ending === HANDOVER) return barrier === 'the person, named by another';
+  return ending === ERASURE || barrier === 'the workspace';
 };
 
 const namedOrders = Object.entries(ENDINGS).flatMap(([ending, { ending: end, answers }]) =>
   Object.entries(NAMED_BARRIERS)
-    // Only the erasure locks the person: the other two would not be stopped there.
-    .filter(([barrier]) => ending === ERASURE || barrier !== 'the person')
+    .filter(([barrier]) => stopsAt(ending, barrier))
     .flatMap(([barrier, hold]) =>
       [true, false].map((actFirst) => ({ ending, end, answers, barrier, hold, actFirst })),
     ),
@@ -1870,7 +1926,7 @@ describe('integration: what names or reaches somebody, beside the end of their p
             expect(await workNaming(named.person)).toEqual([]);
           // What waited for the end of a place reads who is there again: nothing new is given to them, and in a workspace that
           // is gone nothing is done.
-          if (needs === 'projects' && !actFirst) {
+          if (needs === 'projects' && ending !== HANDOVER && !actFirst) {
             expect((await workNaming(named.person)).length).toBeLessThanOrEqual(before.length);
             if (ending === DELETION) expect(written).toBe(404);
           }

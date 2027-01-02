@@ -14,7 +14,7 @@
  *   workspace connected, never another's, whatever repository the payload names.
  */
 import { sql } from '@purlay/db';
-import type { ChatDb } from '../schema';
+import type { ChatDb, ChatTx } from '../schema';
 import { GITHUB_ISSUE_TITLE_MAX, type ThreadSummary } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
 import {
@@ -23,6 +23,7 @@ import {
   publishThreadUpdated,
   type EventBus,
 } from '../../../platform/events';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { Logger } from '../../../platform/logging';
 import { readBuilt } from '../messages/reader';
 
@@ -85,12 +86,11 @@ export interface ItemEvent {
 
 /** Applies one event to every link of the item, in the workspaces of the installation; the threads that changed. */
 export const applyItemEvent = async (
-  transaction: ChatDb,
+  transaction: ChatTx,
   event: ItemEvent,
 ): Promise<readonly ThreadNotice[]> => {
-  const rows = await transaction
+  const links = transaction
     .selectFrom('github_links')
-    .select(['id', 'channel_id', 'root_id', 'title', 'state', 'state_at'])
     .where('repository_id', '=', String(event.repositoryId))
     .where('kind', '=', event.kind)
     .where('number', '=', event.number)
@@ -99,6 +99,22 @@ export const applyItemEvent = async (
         .selectFrom('github_app_installations')
         .select('workspace_id')
         .where('installation_id', '=', String(event.installationId)),
+    );
+  const workspaces = await links
+    .select('workspace_id')
+    .distinct()
+    .orderBy('workspace_id')
+    .execute();
+  for (const { workspace_id: workspaceId } of workspaces)
+    await holdWorkspace(transaction, workspaceId);
+  if (workspaces.length === 0) return [];
+  // One linked meanwhile in a workspace whose gate is not held is left: what made it read GitHub after this was said there.
+  const rows = await links
+    .select(['id', 'channel_id', 'root_id', 'title', 'state', 'state_at'])
+    .where(
+      'workspace_id',
+      'in',
+      workspaces.map((row) => row.workspace_id),
     )
     .orderBy('id')
     .forUpdate()

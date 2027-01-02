@@ -588,9 +588,9 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'idea-of-a-message-past-the-gate',
     why: 'a message becomes an idea beside the removal of who asks, as the write does not go through the workspace’s gate (D-139)',
     file: 'apps/api/src/features/chat/http/message-idea.ts',
-    find: '    await holdWorkspace(transaction, found.context.workspaceId);\n',
+    find: 'await holdMessageById(transaction, userId, messageId);',
     replace:
-      '    if (Math.random() > 2) await holdWorkspace(transaction, found.context.workspaceId);\n',
+      "await (await import('../channels/guard')).requireMessageById(transaction, userId, messageId);",
     tests: ['apps/api/src/features/chat/http/message-idea.integration.test.ts'],
   },
   {
@@ -933,6 +933,14 @@ export const API_CHAT: readonly Mutation[] = [
     find: '...(await missedRevocations(context, channelIds, frame.id))',
     replace: '',
     tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
+  },
+  {
+    id: 'reminder-delivered-past-the-gate',
+    why: 'a reminder holds its person’s account by the notice and wants the workspace, and meets the erasure of the account (#3198)',
+    file: 'apps/api/src/features/chat/reminders/delivery.ts',
+    find: 'await throughGate(tx, candidate.workspace_id, claim);',
+    replace: 'await claim();',
+    tests: ['apps/api/src/ingress/http/message-gate.integration.test.ts'],
   },
   {
     id: 'replay-gate-holds-a-first-subscription',

@@ -7,6 +7,7 @@
  *   place it is in. A private place has no name here, and a direct message no other person.
  */
 import { sql, type SelectQueryBuilder } from '@purlay/db';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import {
   messageId as newId,
   PAGE_LIMIT,
@@ -27,7 +28,7 @@ import {
   requireWorkspaceMembership,
   type WorkspaceContext,
 } from '../../../platform/tenancy';
-import { requireMessageById } from '../channels/guard';
+import { holdMessageById } from '../channels/guard';
 import { attachmentSets } from '../messages/sets';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
 import { existingWorkspace } from '../../../platform/workspace-standing';
@@ -176,7 +177,7 @@ export const reportMessage = async (
   input: ReportRequest,
 ): Promise<Reported> => {
   const { transaction } = write;
-  const { context } = await requireMessageById(transaction, userId, messageId);
+  const { context } = await holdMessageById(transaction, userId, messageId);
   const row = await transaction
     .selectFrom('messages')
     .select(['sender_id', 'content'])
@@ -210,6 +211,8 @@ export const reportMember = async (
   input: ReportRequest,
 ): Promise<Reported> => {
   if (reportedId === context.userId) throw refused('userId', 'is yourself');
+  // Whether both are in it is read below, once whoever ends a place there is done.
+  await holdWorkspace(write.transaction, context.workspaceId);
   const person = await write.transaction
     .selectFrom('workspaces')
     .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')

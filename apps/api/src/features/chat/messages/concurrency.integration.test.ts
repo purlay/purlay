@@ -22,6 +22,7 @@ import { messageId, REACTIONS_PER_PERSON_MAX, type ServerFrame } from '@purlay/t
 import { fixedClock } from '../../../platform/clock';
 import type { EventBus } from '../../../platform/events';
 import { atomicallyOn } from '../../../platform/transactions';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { sql } from '@purlay/db';
 import { BLOCKED_FOR_MS, holdOpen } from '../../../testing/gates';
 import { aRoom, notificationsOf, type Room } from '../../../testing/rooms';
@@ -295,6 +296,7 @@ describe('integration: an edit racing a delete', () => {
     // The delete has written and waits, uncommitted, holding the row.
     const deleting = holdOpen(atomicallyOn(db));
     const deleted = deleting.atomically(async (transaction) => {
+      await holdWorkspace(transaction, room.workspaceId);
       await transaction
         .updateTable('messages')
         .set({ deleted_at: NOW, content: '' })
@@ -511,7 +513,7 @@ describe('integration: several people writing into one channel at once (#668)', 
       resume = resolve;
     });
     let firstResult = true;
-    const pending = atomicallyOn(db)(
+    const pending = db.transaction().execute(
       async (tx) =>
         await countArrival(
           tx.withPlugin({

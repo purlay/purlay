@@ -283,6 +283,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/messages/content-erasure.integration.test.ts'],
   },
   {
+    id: 'content-erasure-past-the-gate',
+    why: 'an erasure of what somebody wrote holds messages and wants the workspace their files are taken off, and meets a removal over them (#3198)',
+    file: 'apps/api/src/features/chat/messages/content-erasure.ts',
+    find: '        await holdWorkspace(transaction, workspaceId);\n        return',
+    replace: '        return',
+    tests: ['apps/api/src/ingress/http/message-gate.integration.test.ts'],
+  },
+  {
     id: 'content-erasure-reads-link-unasked',
     why: "the operator's content erasure asks which messages carry files through a table chat's set makes, without asking whether the database has it (D-250)",
     file: 'apps/api/src/features/chat/messages/content-erasure.ts',
@@ -993,6 +1001,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     find: "    context.channelType !== 'direct_message' &&\n    mentioned.length === 0\n",
     replace: "    context.channelType !== 'direct_message' &&\n    mentioned.length === -1\n",
     tests: [PRIORITY_TESTS],
+  },
+  {
+    id: 'purge-takes-messages-past-the-gate',
+    why: 'the night’s purge holds messages and wants the workspace their files are taken off, and meets a removal over them (#3198)',
+    file: 'apps/api/src/features/chat/messages/retention-purge.ts',
+    find: '          await holdWorkspace(transaction, workspace.id);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/message-gate.integration.test.ts'],
   },
   {
     id: 'replay-includes-deleted-messages',

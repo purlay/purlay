@@ -7,8 +7,8 @@ import { linkFile } from '../../testing/sent-files';
 import { fixedClock } from '../../platform/clock';
 import { attempt } from '../../testing/attempt';
 import { messageHistory, messageWindow, sendMessage } from '../../features/chat/messages/messages';
+import { requireAttachmentById } from '../../features/chat/channels/attachment-guard';
 import {
-  requireAttachmentById,
   requireChannelById,
   requireMessageById,
   requireThreadContextById,

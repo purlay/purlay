@@ -7,7 +7,7 @@ import {
 } from '@purlay/types';
 import { atomicallyAs } from '../../../modules/auth/sessions';
 import { cancelReminder, reminderList, setReminder } from '../reminders/reminders';
-import { requireMessageById } from '../channels/guard';
+import { holdMessageById } from '../channels/guard';
 import {
   NO_LOG,
   publication,
@@ -45,7 +45,7 @@ const putReminder = async (
     dependencies.clock,
     sessionId,
     async (tx) => {
-      const { context } = await requireMessageById(tx, userId, messageId);
+      const { context } = await holdMessageById(tx, userId, messageId);
       const reminder = await setReminder(tx, dependencies.clock, userId, messageId, input.remindAt);
       return { reminder, workspace: context.workspaceId };
     },

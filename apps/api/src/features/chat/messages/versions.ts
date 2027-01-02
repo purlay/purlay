@@ -9,7 +9,7 @@
  * would keep them, since the row stays (D-135 §4, D-139).
  */
 import { Value } from '@sinclair/typebox/value';
-import type { ChatDb } from '../schema';
+import type { ChatDb, ChatTx } from '../schema';
 import {
   MESSAGE_VERSIONS_KEPT,
   messageId,
@@ -18,7 +18,12 @@ import {
   type MessageVersionPage,
   type OlderPageQuery,
 } from '@purlay/types';
-import { messageNotFound, requireMessageById, type ChannelContext } from '../channels/guard';
+import {
+  holdMessageById,
+  messageNotFound,
+  requireMessageById,
+  type ChannelContext,
+} from '../channels/guard';
 import { notHiddenBy } from './hidden';
 import { AppError } from '../../../platform/errors';
 import { limitOf } from '../../../platform/pagination';
@@ -116,12 +121,12 @@ export const messageVersions = async (
  * removal can be told to every open history once it has committed (D-135 §5).
  */
 export const removeVersion = async (
-  executor: ChatDb,
+  executor: ChatTx,
   userId: string,
   messageIdOf: string,
   versionId: string,
 ): Promise<{ readonly channelId: string }> => {
-  const { context } = await requireMessageById(executor, userId, messageIdOf);
+  const { context } = await holdMessageById(executor, userId, messageIdOf);
   const author = await executor
     .selectFrom('messages')
     .select('sender_id')

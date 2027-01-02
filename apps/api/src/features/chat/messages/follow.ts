@@ -16,7 +16,8 @@ import type { ChatDb } from '../schema';
 import type { ThreadFollow } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
 import type { Clock } from '../../../platform/clock';
-import type { VisibleMessage } from '../channels/guard';
+import { atomicallyOn } from '../../../platform/transactions';
+import { holdThreadContextById, type VisibleMessage } from '../channels/guard';
 
 /** A reply has no thread: asking about one is asking about a message that is not there. */
 const requireRoot = (root: VisibleMessage): void => {
@@ -55,31 +56,36 @@ export const followState = async (
   return { following: took !== undefined };
 };
 
-/** Records the caller's choice for this root's thread, and answers it. Twice is once. */
+/** Records the caller's choice for this root's thread, a deleted root's too, and answers it. Twice is once. */
 export const setFollowing = async (
-  executor: ChatDb,
+  database: ChatDb,
   clock: Clock,
-  root: VisibleMessage,
+  userId: string,
+  messageId: string,
   following: boolean,
-): Promise<ThreadFollow> => {
-  requireRoot(root);
-  const now = clock.now();
-  await executor
-    .insertInto('thread_follows')
-    .values({
-      user_id: root.context.userId,
-      workspace_id: root.context.workspaceId,
-      channel_id: root.context.channelId,
-      message_id: root.messageId,
-      following,
-      updated_at: now,
-    })
-    .onConflict((conflict) =>
-      conflict.columns(['user_id', 'message_id']).doUpdateSet({ following, updated_at: now }),
-    )
-    .execute();
-  return { following };
-};
+): Promise<ThreadFollow> =>
+  await atomicallyOn(database)(async (transaction) => {
+    const root = await holdThreadContextById(transaction, userId, messageId, {
+      deleted: 'include',
+    });
+    requireRoot(root);
+    const now = clock.now();
+    await transaction
+      .insertInto('thread_follows')
+      .values({
+        user_id: userId,
+        workspace_id: root.context.workspaceId,
+        channel_id: root.context.channelId,
+        message_id: root.messageId,
+        following,
+        updated_at: now,
+      })
+      .onConflict((conflict) =>
+        conflict.columns(['user_id', 'message_id']).doUpdateSet({ following, updated_at: now }),
+      )
+      .execute();
+    return { following };
+  });
 
 /** The choices made about one thread: who follows it and who let it go, most recent first. */
 export interface ThreadChoices {

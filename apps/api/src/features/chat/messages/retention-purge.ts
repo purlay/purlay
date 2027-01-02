@@ -43,6 +43,7 @@ import { atomicallyOn } from '../../../platform/transactions';
 import { drainObjectDeletions } from '../../../modules/attachments/deletions';
 import { dropMessageFiles } from './message-files';
 import { recordAudit } from '../../../modules/audit/audit';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { JobDependencies } from '../../../modules/jobs/jobs';
 import {
   REMOVED_COLUMNS as COLUMNS,
@@ -337,9 +338,11 @@ export const purgeWorkspace = async (
   try {
     for (const phase of [purgeReplies, purgeRoots]) {
       for (;;) {
-        const batch = await atomicallyOn(database)(
-          async (transaction) => await phase(transaction, now, workspace.id, cutoff),
-        );
+        const batch = await atomicallyOn(database)(async (transaction) => {
+          // Before the memberships and the messages it holds: their files are taken off the workspace's row after them.
+          await holdWorkspace(transaction, workspace.id);
+          return await phase(transaction, now, workspace.id, cutoff);
+        });
         done.cleared += batch.cleared;
         done.deleted += batch.deleted;
         done.tombstoned += batch.tombstoned;

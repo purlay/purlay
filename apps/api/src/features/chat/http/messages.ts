@@ -217,8 +217,7 @@ const putThreadFollow = async (
   const { database, clock } = dependencies;
   const { userId } = await requireSession(dependencies.auth, request);
   const input = validated(SetThreadFollowRequest, body);
-  const root = await requireThreadContextById(database, userId, messageId, { deleted: 'include' });
-  return await setFollowing(database, clock, root, input.following);
+  return await setFollowing(database, clock, userId, messageId, input.following);
 };
 
 /** `POST` and `DELETE /api/messages/:messageId/resolve` — close the thread, or reopen it. */

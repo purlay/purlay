@@ -913,10 +913,10 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   (`modules/auth/sessions.ts`), which takes their session first: a test that finds a row of the trail written otherwise fails
   (D-139). What it does in a workspace opens with `atomicallyIn`, which goes through the workspace's gate, so that a write
   that names somebody and the end of their place there take turns, and asks again whether the caller is still a member; a job
-  or a fact's consumer calls `holdWorkspace` (`modules/auth/person-locks.ts`) before it takes any row there, and a new message `throughGate`, which
-  tries it inside a statement that is made anyway. Whom else the
-  write names is read inside, after the gate. A test that finds a table of projects written or locked without it fails, in
-  whichever test it happens (`packages/db/src/testing/session-order.ts`). A raw `database.transaction()` compiles and runs, and answers 500 in the cross-tenant
+  or a fact's consumer calls `holdWorkspace` (`modules/auth/person-locks.ts`) before it takes any row there, and chat tries it inside
+  a statement that is made anyway, `throughGate` for a new message and `holdMessageById` for what is written of one. Whom
+  else the write names is read inside, after the gate. A test that finds a table of projects or a message written or locked
+  without it fails, in whichever test it happens (`packages/db/src/testing/session-order.ts`). A raw `database.transaction()` compiles and runs, and answers 500 in the cross-tenant
   harness, which holds a transaction already. The wire types go in `packages/types/src/<id>.ts`, exported from `index.ts`,
   with new error codes in `errors.ts` and the endpoint in `api.ts` and `API.md`.
 - **Cross-tenant classification.** The endpoints are read from `API.md`, and each must appear in `apps/api/src/testing/cross-tenant.ts`

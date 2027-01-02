@@ -33,7 +33,13 @@ export { updateRows } from './update-rows';
 export { purgeDeadSessions } from './sessions';
 export { absentTables, columnExists, tableExists } from './table-exists';
 export { isDeadlock, isLockTimeout, isStatementCanceled } from './retry';
-export { WORKSPACE_GATE, workspaceGate, workspaceGateTried, type GateHold } from './workspace-gate';
+export {
+  WORKSPACE_GATE,
+  workspaceGate,
+  workspaceGateTried,
+  workspaceGateTriedOfRow,
+  type GateHold,
+} from './workspace-gate';
 export { TABLE_LIFECYCLE, type TableLifecycle } from './table-lifecycle';
 export { type ModuleDb, type ModuleSchema, type ModuleTransaction } from './module-db';
 export {

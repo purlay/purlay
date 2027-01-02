@@ -145,6 +145,14 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: [GITHUB_WORK_TESTS],
   },
   {
+    id: 'github-event-past-the-gate',
+    why: 'what GitHub tells of an item holds the threads that link it with nobody kept away, and meets whoever ends the workspace over them (#3198)',
+    file: 'apps/api/src/features/chat/integrations/github-work-events.ts',
+    find: '    await holdWorkspace(transaction, workspaceId);',
+    replace: '    if (workspaceId === null) await holdWorkspace(transaction, workspaceId);',
+    tests: ['apps/api/src/ingress/http/github-work.integration.test.ts'],
+  },
+  {
     id: 'github-event-repeat-is-news',
     why: 'the same state said again tells every open thread something changed that did not (D-246 §3)',
     file: GITHUB_WORK_EVENTS,

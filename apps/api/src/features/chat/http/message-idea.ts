@@ -3,7 +3,7 @@
  *
  * Chat says whether the caller may read the message, which only chat can, and projects keeps the idea, through the port it
  * provides (`projects.ideas`): projects knows nothing of chat, so chat is the one that asks. In order, before anything sent is
- * read: a session, then the message as `requireMessageById` finds it for the caller — one that is not there, is deleted, is in
+ * read: a session, then the message as `holdMessageById` finds it for the caller — one that is not there, is deleted, is in
  * another workspace or in a channel the caller cannot read is the one `404 MESSAGE_NOT_FOUND`, never a `403` — then the caller's
  * membership of the message's workspace, then the door (`404 ROUTE_NOT_FOUND` where projects is not run or not granted to the
  * workspace, as its own routes are), then whom the door refuses (a guest, `403 FORBIDDEN`), then where it was said: a private
@@ -12,14 +12,13 @@
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { IdeaFromMessageRequest } from '@purlay/types';
-import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { atomicallyAs } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import type { MessageIdea } from '../../../platform/ports/message-ideas';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, validated } from '../../../ingress/http/validate';
-import { requireMessageById } from '../channels/guard';
+import { holdMessageById } from '../channels/guard';
 import type { ChatRouteDependencies } from './dependencies';
 
 const noDoor = (): AppError => new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
@@ -38,11 +37,8 @@ const postMessageIdea = async (
 ): Promise<MessageIdea> => {
   const { userId, sessionId } = await requireSession(auth, request);
   return await atomicallyAs(database, clock, sessionId, async (transaction) => {
-    // The message says which workspace this is about, whose gate comes before anything is written in it. What was read of the
-    // message and the member before the gate is as old as the wait there: both are asked about again.
-    const found = await requireMessageById(transaction, userId, messageId);
-    await holdWorkspace(transaction, found.context.workspaceId);
-    const { context: channel } = await requireMessageById(transaction, userId, messageId);
+    // The message says which workspace this is about, whose gate comes before anything is written in it.
+    const { context: channel } = await holdMessageById(transaction, userId, messageId);
     const context = await requireWorkspaceMembership(transaction, userId, channel.workspaceId);
     const ideas = ports.of(context)['projects.ideas'];
     if (ideas === undefined) throw noDoor();

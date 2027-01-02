@@ -18,12 +18,11 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import { Uuid, type ChannelType, type GuestMembershipAccess } from '@purlay/types';
-import { sql, type RawBuilder, type SelectQueryBuilder } from '@purlay/db';
+import { sql, workspaceGateTriedOfRow, type RawBuilder, type SelectQueryBuilder } from '@purlay/db';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
 import { closedFor, refusalOf, type Closed } from '../blocks/conversation';
-import { isUnsentUploadOf, type ReadableAttachment } from '../../../modules/attachments/readable';
-import { throughGate } from '../../../modules/auth/person-locks';
-import { AppError, attachmentNotFound } from '../../../platform/errors';
+import { holdWorkspace, throughGate } from '../../../modules/auth/person-locks';
+import { AppError } from '../../../platform/errors';
 import {
   activeWorkspaceMembership,
   requireWorkspaceContentAccess,
@@ -512,6 +511,95 @@ export interface VisibleMessage {
   readonly historyHidden?: true;
 }
 
+interface FindOptions {
+  /**
+   * A deleted message is not there for anything that would act on it — a reply, a reaction, an
+   * edit. Reading its thread, and deleting it again, are the two that still find its tombstone
+   * (D-103 §7): a root with replies keeps its place, and a second delete is the first's answer.
+   */
+  readonly deleted?: 'include';
+}
+
+interface FoundMessage extends VisibleChannel {
+  readonly parentId: string | null;
+  readonly contentVisible: boolean;
+  /** Whether the workspace's gate was got, where the query tried it. */
+  readonly atWork: boolean;
+}
+
+/** What the caller may find the message by: what it says, or also a thread that it only holds together. */
+type FoundBy = 'content' | 'thread';
+
+const NO_GATE = sql<boolean>`true`;
+const TRYING_THE_GATE = workspaceGateTriedOfRow('channels.workspace_id');
+
+/** The one query behind everything that is asked for by a message's id. */
+const findMessage = async (
+  executor: ChatDb,
+  userId: string,
+  messageId: string,
+  foundBy: FoundBy,
+  { deleted }: FindOptions,
+  gate: RawBuilder<boolean> = NO_GATE,
+): Promise<FoundMessage | undefined> => {
+  if (!Value.Check(Uuid, messageId)) return undefined;
+  const statement = visibleChannels(executor, userId, { visibilityOnly: true })
+    .innerJoin('messages', 'messages.channel_id', 'channels.id')
+    .select([
+      'channels.id as id',
+      'channels.workspace_id as workspaceId',
+      'channels.type as type',
+      'workspaces.access_policy_epoch as policyEpoch',
+      'workspace_members.guest_since as guestSince',
+      'workspace_members.guest_expires_at as guestExpiresAt',
+      'channel_members.joined_at as channelJoinedAt',
+      'messages.parent_id as parentId',
+    ])
+    .select([guestMessageHistory.as('contentVisible'), gate.as('atWork')])
+    .where(foundBy === 'content' ? guestMessageHistory : guestThreadHistoryFor())
+    .where('messages.id', '=', messageId);
+  return await (
+    deleted === 'include' ? statement : statement.where('messages.deleted_at', 'is', null)
+  ).executeTakeFirst();
+};
+
+const seenBy = async (
+  executor: ChatDb,
+  userId: string,
+  messageId: string,
+  found: FoundMessage | undefined,
+): Promise<VisibleMessage> => {
+  if (found === undefined) throw messageNotFound();
+  await requireWorkspaceContentAccess(executor, userId, found.workspaceId, found.policyEpoch);
+  return {
+    context: mint(userId, found),
+    messageId,
+    parentId: found.parentId,
+    ...(found.contentVisible ? {} : { historyHidden: true as const }),
+  };
+};
+
+/**
+ * Finds the message and tries the gate of its workspace at once. Where somebody has the gate alone or waits to, it is waited for
+ * with no row in hand, and the message is asked for again.
+ */
+const seenBehindTheGate = async (
+  transaction: ChatTx,
+  userId: string,
+  messageId: string,
+  foundBy: FoundBy,
+  options: FindOptions,
+): Promise<VisibleMessage> => {
+  const find = async (gate: RawBuilder<boolean>): Promise<FoundMessage | undefined> =>
+    await findMessage(transaction, userId, messageId, foundBy, options, gate);
+  let found = await find(TRYING_THE_GATE);
+  if (found?.atWork === false) {
+    await holdWorkspace(transaction, found.workspaceId);
+    found = await find(NO_GATE);
+  }
+  return await seenBy(transaction, userId, messageId, found);
+};
+
 /**
  * For a route that names a message and nothing else (`/api/messages/:messageId/…`).
  *
@@ -530,129 +618,47 @@ export const requireMessageById = async (
   executor: ChatDb,
   userId: string,
   messageId: string,
-  options: {
-    /**
-     * A deleted message is not there for anything that would act on it — a reply, a reaction, an
-     * edit. Reading its thread, and deleting it again, are the two that still find its tombstone
-     * (D-103 §7): a root with replies keeps its place, and a second delete is the first's answer.
-     */
-    readonly deleted?: 'include';
-  } = {},
-): Promise<VisibleMessage> => {
-  if (!Value.Check(Uuid, messageId)) throw messageNotFound();
-  let statement = visibleChannels(executor, userId, { visibilityOnly: true })
-    .innerJoin('messages', 'messages.channel_id', 'channels.id')
-    .select([
-      'channels.id as id',
-      'channels.workspace_id as workspaceId',
-      'channels.type as type',
-      'workspaces.access_policy_epoch as policyEpoch',
-      'workspace_members.guest_since as guestSince',
-      'workspace_members.guest_expires_at as guestExpiresAt',
-      'channel_members.joined_at as channelJoinedAt',
-      'messages.parent_id as parentId',
-    ])
-    .where(guestMessageHistory)
-    .where('messages.id', '=', messageId);
-  if (options.deleted !== 'include') statement = statement.where('messages.deleted_at', 'is', null);
-  const row = await statement.executeTakeFirst();
-  if (row === undefined) throw messageNotFound();
-  await requireWorkspaceContentAccess(executor, userId, row.workspaceId, row.policyEpoch);
-  return {
-    context: mint(userId, row),
+  options: FindOptions = {},
+): Promise<VisibleMessage> =>
+  await seenBy(
+    executor,
+    userId,
     messageId,
-    parentId: row.parentId,
-  };
-};
+    await findMessage(executor, userId, messageId, 'content', options),
+  );
+
+/**
+ * `requireMessageById` for whoever goes on to write something of the message, a mark of their own on it as well: by the same
+ * query, and so for no round trip more, it goes through the workspace's gate, before the transaction holds the message or
+ * anything else of chat (`auth/person-locks.ts`, #3198). The caller's session, where it is held, comes before this.
+ */
+export const holdMessageById = async (
+  transaction: ChatTx,
+  userId: string,
+  messageId: string,
+  options: FindOptions = {},
+): Promise<VisibleMessage> =>
+  await seenBehindTheGate(transaction, userId, messageId, 'content', options);
 
 /** A feed/window/thread traversal capability; never use it for original-content actions or files. */
 export const requireThreadContextById = async (
   executor: ChatDb,
   userId: string,
   messageId: string,
-  options: { readonly deleted?: 'include' } = {},
-): Promise<VisibleMessage> => {
-  if (!Value.Check(Uuid, messageId)) throw messageNotFound();
-  let statement = visibleChannels(executor, userId, { visibilityOnly: true })
-    .innerJoin('messages', 'messages.channel_id', 'channels.id')
-    .select([
-      'channels.id as id',
-      'channels.workspace_id as workspaceId',
-      'channels.type as type',
-      'workspaces.access_policy_epoch as policyEpoch',
-      'workspace_members.guest_since as guestSince',
-      'workspace_members.guest_expires_at as guestExpiresAt',
-      'channel_members.joined_at as channelJoinedAt',
-      'messages.parent_id as parentId',
-    ])
-    .select(guestMessageHistory.as('content_visible'))
-    .where(guestThreadHistoryFor())
-    .where('messages.id', '=', messageId);
-  if (options.deleted !== 'include') statement = statement.where('messages.deleted_at', 'is', null);
-  const row = await statement.executeTakeFirst();
-  if (row === undefined) throw messageNotFound();
-  await requireWorkspaceContentAccess(executor, userId, row.workspaceId, row.policyEpoch);
-  return {
-    context: mint(userId, row),
+  options: FindOptions = {},
+): Promise<VisibleMessage> =>
+  await seenBy(
+    executor,
+    userId,
     messageId,
-    parentId: row.parentId,
-    ...(row.content_visible ? {} : { historyHidden: true as const }),
-  };
-};
+    await findMessage(executor, userId, messageId, 'thread', options),
+  );
 
-/**
- * For a route that names an attachment (`/api/attachments/:attachmentId`, D-109 §6): **one query**,
- * so an id that never existed, somebody else's unsent upload, one in a channel the caller cannot
- * see and one whose message was deleted are the same refusal at the same cost (as
- * `requireMessageById`, #200).
- *
- * Unattached, it is its uploader's while they are in its workspace. Attached, it is whoever can see
- * its message's channel — by `visibleChannels`, the rule every entry point uses — and nobody's once
- * the message is deleted: the tombstone hides what was shown with the words.
- */
-export const requireAttachmentById = async (
-  executor: ChatDb,
+/** `requireThreadContextById` for whoever goes on to write, as `holdMessageById`. */
+export const holdThreadContextById = async (
+  transaction: ChatTx,
   userId: string,
-  attachmentId: string,
-): Promise<ReadableAttachment> => {
-  if (!Value.Check(Uuid, attachmentId)) throw attachmentNotFound();
-  const row = await executor
-    .selectFrom('attachments')
-    .select([
-      'attachments.id as id',
-      'attachments.storage_key as storageKey',
-      'attachments.thumbnail_key as thumbnailKey',
-      'attachments.file_name as fileName',
-      'attachments.kind as kind',
-      'attachments.workspace_id as workspaceId',
-      sql<string>`(select access_policy_epoch from workspaces where id = attachments.workspace_id)`.as(
-        'policyEpoch',
-      ),
-    ])
-    .where('attachments.id', '=', attachmentId)
-    .where((eb) =>
-      eb.or([
-        isUnsentUploadOf(eb, userId, { visibilityOnly: true }),
-        // Correlated, so it looks at this attachment's one message, not every visible one.
-        eb.exists(
-          visibleChannels(executor, userId, { visibilityOnly: true })
-            .innerJoin('messages', 'messages.channel_id', 'channels.id')
-            .select('messages.id')
-            .innerJoin('message_attachments', 'message_attachments.message_id', 'messages.id')
-            .where('message_attachments.attachment_id', '=', sql.ref<string>('attachments.id'))
-            .where('messages.deleted_at', 'is', null)
-            .where(guestMessageHistory),
-        ),
-      ]),
-    )
-    .executeTakeFirst();
-  if (row === undefined) throw attachmentNotFound();
-  await requireWorkspaceContentAccess(executor, userId, row.workspaceId, row.policyEpoch);
-  return {
-    id: row.id,
-    storageKey: row.storageKey,
-    thumbnailKey: row.thumbnailKey,
-    fileName: row.fileName,
-    kind: row.kind,
-  };
-};
+  messageId: string,
+  options: FindOptions = {},
+): Promise<VisibleMessage> =>
+  await seenBehindTheGate(transaction, userId, messageId, 'thread', options);

@@ -25,7 +25,9 @@
  *   row that says them: an item given to them, a channel they are added to, a notice they are told by. Everybody at work
  *   holds it at once. `atomicallyIn` takes it after the session and then asks again whether the member and the workspace
  *   still stand; what has no session, or learns which workspace it is about on the way, takes it with `holdWorkspace`. A new
- *   message, whoever writes it, takes it with `throughGate`, in the first statement it makes anyway.
+ *   message, whoever writes it, takes it with `throughGate`, in the first statement it makes anyway, and what is written of a
+ *   message that is there (an edit, a reaction, a pin, its deletion, a mark of one's own on it) in the one that finds it
+ *   (chat's `holdMessageById`): neither pays a round trip for it.
  * - What ends the workspace, or somebody's place in it, has the gate to itself and then the row for update
  *   (`holdWorkspacesAlone` takes both), which the count of its owners is made under: an erasure, a removal and a departure,
  *   a change of access by the directory or an administrator, the workspace's deletion and its purge.
@@ -35,9 +37,15 @@
  * - The row for update and not for no key update: a message with a file holds the counters of its channel's members and
  *   writes the workspace's row last, and it is their keys on the row that keep it and a removal of one of them in one order.
  *
- * What else chat writes that names nobody (a reaction, an edit) does not go through the gate: its foreign keys hold the row,
- * and without a pause between them an ending is refused as busy.
- * A new message and projects' every write do, and a test that finds one that did not fails (`packages/db/src/testing/session-order.ts`).
+ * **A row that names nobody is no way round the gate**, since its foreign keys lock the workspace and whoever wrote it, when it
+ * is written and not before. An edit holds its message and then wants the workspace; a reaction holds the account of whoever
+ * reacts and then wants the message. With a hand-over, which has the workspace and wants the accounts of its owners, the three
+ * waited in a circle (#3198); a thread resolved, which holds the message's author by the notice and then wants the workspace,
+ * and the erasure of that author needed no third.
+ * So every message, what is written of one and projects' every write go through the gate, and a test that finds one that did not
+ * fails (`packages/db/src/testing/session-order.ts`). The marks of what was read need none: they want neither the workspace nor
+ * an account. **Not held to it yet**: what chat writes of a channel and not of a message (who is in it, its bookmarks, an
+ * incident) and a message put off to be sent later.
  *
  * The hourly sweep (`sweepEmailSignIns`) takes rows of every kind in no order at all, so it steps over a held one and never
  * waits. The library's own sweep of `verifications` in the middle of a request is off for the same reason.

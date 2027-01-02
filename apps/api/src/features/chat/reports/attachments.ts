@@ -9,7 +9,7 @@ import type { ReadableAttachment } from '../../../modules/attachments/readable';
 import { AppError } from '../../../platform/errors';
 import { currentRequest } from '../../../platform/logging';
 import { isServerAdmin, requireWorkspaceMembership } from '../../../platform/tenancy';
-import { requireAttachmentById } from '../channels/guard';
+import { requireAttachmentById } from '../channels/attachment-guard';
 import type { ChatDb } from '../schema';
 import { runsTheWorkspace } from './reports';
 import { existingWorkspace } from '../../../platform/workspace-standing';

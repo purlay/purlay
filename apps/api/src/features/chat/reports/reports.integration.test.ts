@@ -145,11 +145,11 @@ describe('integration: how long a report and its copy of the words live', () => 
   test('an erased reporter is forgotten with their note; a report about an erased person stays', async () => {
     const { db, id, say, report } = await aWorld(['olivia', 'alice', 'bob']);
     const made = await report('bob', await say('alice', 'words'));
-    await atomicallyOn(db)(async (tx) => {
+    await db.transaction().execute(async (tx) => {
       await forgetWhatChatKeeps(tx, id('alice'), () => undefined);
     });
     expect(await rowOf(made)).toMatchObject({ note: 'a note', reporter_id: id('bob') });
-    await atomicallyOn(db)(async (tx) => {
+    await db.transaction().execute(async (tx) => {
       await forgetWhatChatKeeps(tx, id('bob'), () => undefined);
     });
     expect(await rowOf(made)).toEqual({ message_content: 'words', note: '', reporter_id: null });

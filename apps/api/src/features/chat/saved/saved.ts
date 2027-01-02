@@ -23,7 +23,12 @@ import {
   type SavedQuery,
 } from '@purlay/types';
 import { isoInstant, type Clock } from '../../../platform/clock';
-import { requireMessageById, visibleChannelIds, withinMessageHistory } from '../channels/guard';
+import {
+  holdMessageById,
+  requireMessageById,
+  visibleChannelIds,
+  withinMessageHistory,
+} from '../channels/guard';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { buildMessages, MESSAGE_COLUMNS } from '../messages/reader';
@@ -51,7 +56,7 @@ export const saveMessage = async (
   messageId: string,
   input: SaveMessageRequest,
 ): Promise<string> => {
-  const { context } = await requireMessageById(transaction, userId, messageId);
+  const { context } = await holdMessageById(transaction, userId, messageId);
   // The membership row, as the bound's lock: a second save at the bound waits for this one.
   await transaction
     .selectFrom('workspace_members')

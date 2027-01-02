@@ -50,12 +50,15 @@ const emptyDatabase = async (): Promise<Kysely<unknown>> => {
   return open(name);
 };
 
-/** The core's migrations before this one, copied where they can be applied alone. */
-const before = (): string => {
+/**
+ * The core's migrations up to a file's name, copied where they can be applied alone. This one is the last here: run again with a
+ * later one recorded after it, the migrator refuses.
+ */
+const upTo = (last: string): string => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-before-suspension-'));
   directories.push(directory);
   for (const file of readdirSync(MIGRATIONS_DIRECTORY)) {
-    if (file.endsWith('.sql') && file < MIGRATION) {
+    if (file.endsWith('.sql') && file <= last) {
       copyFileSync(join(MIGRATIONS_DIRECTORY, file), join(directory, file));
     }
   }
@@ -134,11 +137,12 @@ describe('integration: 0148_workspace_suspension', () => {
     async () => {
       const db = await emptyDatabase();
       try {
-        await migrated(db, before());
+        await migrated(db, upTo(MIGRATION));
+        const through = upTo(`${MIGRATION}.sql`);
         const old = await aWorkspace(db);
         const administrator = await aPerson(db);
 
-        expect(await migrated(db)).toContain(MIGRATION);
+        expect(await migrated(db, through)).toContain(MIGRATION);
         expect(await whole(db)).toEqual(WHOLE);
         expect(await suspended(db)).toEqual([]);
 
@@ -162,7 +166,7 @@ describe('integration: 0148_workspace_suspension', () => {
         await sql`update pg_index set indisvalid = false
           where indexrelid = 'idx_workspaces_suspended_by'::regclass`.execute(db);
         await sql`delete from kysely_migration where name = ${MIGRATION}`.execute(db);
-        expect(await migrated(db)).toEqual([MIGRATION]);
+        expect(await migrated(db, through)).toEqual([MIGRATION]);
         expect(await whole(db)).toEqual(WHOLE);
         expect(await suspended(db)).toEqual([old]);
 
@@ -175,7 +179,7 @@ describe('integration: 0148_workspace_suspension', () => {
           drop column suspension_reason, drop column suspension_lifted_at,
           drop column console_deletion_at, drop column console_deletion_by`.execute(db);
         await sql`delete from kysely_migration where name = ${MIGRATION}`.execute(db);
-        expect(await migrated(db)).toEqual([MIGRATION]);
+        expect(await migrated(db, through)).toEqual([MIGRATION]);
         expect(await whole(db)).toEqual(WHOLE);
         expect(await suspended(db)).toEqual([]);
         const { rows } = await sql<{ id: string }>`select id from workspaces`.execute(db);

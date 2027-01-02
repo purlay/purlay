@@ -98,6 +98,11 @@ export const ErrorCode = Type.Union([
   /** No such route. Distinct from a resource that does not exist, or is not yours. */
   Type.Literal('ROUTE_NOT_FOUND'),
   Type.Literal('WORKSPACE_NOT_FOUND'),
+  /**
+   * The server's administrator has suspended the workspace (D-569): closed to everybody in it, and told only to them, with
+   * the reason (`WorkspaceSuspendedDetails`). A stranger hears `WORKSPACE_NOT_FOUND`, as of any other.
+   */
+  Type.Literal('WORKSPACE_SUSPENDED'),
   Type.Literal('COMPANY_IDENTITY_NOT_FOUND'),
   Type.Literal('COMPANY_IDENTITY_CHANGED'),
   Type.Literal('COMPANY_IDENTITY_NOT_READY'),
@@ -583,6 +588,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   COMPANY_IDENTITY_NOT_READY: 409,
   COMPANY_IDENTITY_LIMIT: 409,
   WORKSPACE_ACCESS_REQUIRED: 403,
+  WORKSPACE_SUSPENDED: 403,
   WORKSPACE_SECURITY_CHANGED: 409,
   WORKSPACE_SECURITY_NOT_READY: 409,
   WORKSPACE_PROVISIONING_CHANGED: 409,
@@ -811,6 +817,14 @@ export const LastOwnerDetails = Type.Object({
   workspaceIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 export type LastOwnerDetails = Static<typeof LastOwnerDetails>;
+
+/** The `details` of `WORKSPACE_SUSPENDED` (D-569): which, since when, and why in the administrator's own words. */
+export const WorkspaceSuspendedDetails = Type.Object({
+  workspaceId: Uuid,
+  suspendedAt: Type.String({ format: 'date-time' }),
+  reason: Type.String(),
+});
+export type WorkspaceSuspendedDetails = Static<typeof WorkspaceSuspendedDetails>;
 
 /**
  * How much room the workspace still has, in bytes, when a file did not fit: what the quota leaves
@@ -1122,6 +1136,11 @@ export const AppErrorBody = Type.Union([
     details: Type.Optional(Type.Object({ workspaceId: Uuid })),
   }),
   Type.Object({
+    code: Type.Literal('WORKSPACE_SUSPENDED'),
+    message: Type.String(),
+    details: WorkspaceSuspendedDetails,
+  }),
+  Type.Object({
     code: Type.Literal('VALIDATION_FAILED'),
     message: Type.String(),
     details: ValidationDetails,
@@ -1248,6 +1267,7 @@ export const AppErrorBody = Type.Union([
       ErrorCode,
       Type.Union([
         Type.Literal('VALIDATION_FAILED'),
+        Type.Literal('WORKSPACE_SUSPENDED'),
         Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
         Type.Literal('FORBIDDEN_WORD'),
         Type.Literal('LAST_OWNER'),

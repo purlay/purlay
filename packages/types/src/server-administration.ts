@@ -52,6 +52,8 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.quota_changed'),
   Type.Literal('server.workspace_created'),
   Type.Literal('server.workspace_handed_over'),
+  Type.Literal('server.workspace_suspended'),
+  Type.Literal('server.workspace_restored'),
   Type.Literal('server.smtp_tested'),
   Type.Literal('server.admission_policy_changed'),
   Type.Literal('server.identity_changed'),
@@ -130,7 +132,7 @@ export const ServerWorkspaceModuleRequest = FromClient({
   validUntil: Type.Optional(Timestamp),
 });
 export type ServerWorkspaceModuleRequest = Static<typeof ServerWorkspaceModuleRequest>;
-/** The longest a reason for stopping a module may be: the table's own limit and the trail's (D-296). */
+/** The longest a reason for stopping a module (D-296) or suspending a workspace (D-569) may be: the tables' own limit. */
 export const SUSPENSION_REASON_MAX = 200;
 /** A module id as a path carries it. */
 export const ServerModuleId = Type.String({ pattern: '^[a-z][a-z0-9-]{0,31}$' });

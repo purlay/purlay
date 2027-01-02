@@ -3,6 +3,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { CreateWorkspaceRequest, Page } from './api';
 import { EMAIL_MAX } from './mailbox';
 import { FromClient, Timestamp, UserRole, Uuid } from './models';
+import { SUSPENSION_REASON_MAX } from './server-administration';
 
 /** Makes a workspace for somebody (D-567): its name and short name, as anybody's own are judged, and whose it is to be. */
 export const ServerWorkspaceCreateRequest = FromClient({
@@ -33,6 +34,15 @@ export const ServerWorkspace = Type.Object({
   createdAt: Timestamp,
   deletedAt: Type.Union([Timestamp, Type.Null()]),
   purgedAt: Type.Union([Timestamp, Type.Null()]),
+  /** Closed to everybody in it since then, by whom (`null`: their account is gone) and why (D-569); `null` while it is open. */
+  suspension: Type.Union([
+    Type.Object({
+      suspendedAt: Timestamp,
+      by: Type.Union([Type.Object({ id: Uuid, displayName: Type.String() }), Type.Null()]),
+      reason: Type.String(),
+    }),
+    Type.Null(),
+  ]),
   memberCount: Type.Integer({ minimum: 0 }),
   ownerCount: Type.Integer({ minimum: 0 }),
   /** A list names the first three; one workspace's page up to `SERVER_WORKSPACE_OWNERS_MAX`. */
@@ -61,6 +71,11 @@ export type ServerWorkspacePage = Static<typeof ServerWorkspacePage>;
 /** Hands a workspace whose owners cannot sign in to one of its members (D-567). */
 export const ServerWorkspaceOwnerRequest = FromClient({ userId: Uuid });
 export type ServerWorkspaceOwnerRequest = Static<typeof ServerWorkspaceOwnerRequest>;
+/** Closes a workspace to everybody in it (D-569). The reason is read by all of them, guests too. */
+export const ServerWorkspaceSuspendRequest = FromClient({
+  reason: Type.String({ minLength: 1, maxLength: SUSPENSION_REASON_MAX, pattern: '\\S' }),
+});
+export type ServerWorkspaceSuspendRequest = Static<typeof ServerWorkspaceSuspendRequest>;
 /** How many members one page of those who may be given a workspace names, unless fewer are asked. */
 export const SERVER_WORKSPACE_CANDIDATES = { max: 100, default: 20 } as const;
 export const ServerWorkspaceCandidatesQuery = FromClient({

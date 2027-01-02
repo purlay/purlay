@@ -255,6 +255,7 @@ describe('server administration outside a workspace', () => {
           canSignIn: true,
         },
       ],
+      suspension: null,
       hasUsableOwner: true,
       modules: [],
       usedBytes: '2048',

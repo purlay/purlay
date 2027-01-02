@@ -43,7 +43,7 @@ import { recordAudit } from '../audit/audit';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { asProfile, isNameGitHubs, PROFILE_COLUMNS } from './profile';
 import { mayCreateWorkspace, type WorkspaceCreators } from './creators';
-import { scheduledDeletionsOf } from './deletion';
+import { closedWorkspacesOf } from './closed-workspaces';
 import { activeWorkspaceMembership } from '../../platform/membership-access';
 import { noWorkspaceChannels, type WorkspaceChannels } from './channels-port';
 import { knownTimeZone } from './time-zone';
@@ -319,6 +319,7 @@ export const meOf = async (
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
     .executeTakeFirstOrThrow();
+  const { scheduledDeletions, suspendedWorkspaces } = await closedWorkspacesOf(executor, userId);
 
   return {
     user: {
@@ -335,7 +336,8 @@ export const meOf = async (
     mayCreateWorkspace: await mayCreateWorkspace(executor, creators, userId),
     isServerAdmin: user.is_server_admin,
     nameFromGitHub: isNameGitHubs(user),
-    scheduledDeletions: [...(await scheduledDeletionsOf(executor, userId))],
+    scheduledDeletions: [...scheduledDeletions],
+    suspendedWorkspaces: [...suspendedWorkspaces],
     awayChosen: user.away_chosen,
     locale: user.locale === 'tr' ? 'tr' : 'en',
   };

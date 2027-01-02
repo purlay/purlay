@@ -116,6 +116,16 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/server-workspace-handover.integration.test.ts',
     schema: 'ServerWorkspace',
   },
+  suspendServerWorkspace: {
+    why: 'the server administrator’s alone, and nobody here is one; its own test closes one as theirs (D-569)',
+    file: 'apps/api/src/ingress/http/workspace-suspension.integration.test.ts',
+    schema: 'expect((await suspend(server, world)).status).toBe(204)',
+  },
+  restoreServerWorkspace: {
+    why: 'the server administrator’s alone, and nobody here is one; its own test opens one again as theirs (D-569)',
+    file: 'apps/api/src/ingress/http/workspace-suspension.integration.test.ts',
+    schema: 'expect((await restore(server, world)).status).toBe(204)',
+  },
   setMyFirstPassword: {
     why: 'needs a server that can send mail, and ends every other session of the person who asks (D-481)',
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',

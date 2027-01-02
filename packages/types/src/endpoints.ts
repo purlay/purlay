@@ -278,6 +278,7 @@ import {
   ServerWorkspaceCandidatesQuery,
   ServerWorkspaceCreateRequest,
   ServerWorkspaceOwnerRequest,
+  ServerWorkspaceSuspendRequest,
 } from './server-workspaces';
 import { WebLinkPreviewRequest, WebLinkPreviewResponse } from './web-link-previews';
 import {
@@ -773,6 +774,22 @@ export const ENDPOINTS = [
     auth: 'session',
     body: ServerWorkspaceOwnerRequest,
     responses: { 200: ServerWorkspace },
+  }),
+  // Closed to everybody in it, and opened again (D-569).
+  read({
+    id: 'suspendServerWorkspace',
+    method: 'POST',
+    path: '/api/server/workspaces/:workspaceId/suspend',
+    auth: 'session',
+    body: ServerWorkspaceSuspendRequest,
+    responses: { 204: null },
+  }),
+  read({
+    id: 'restoreServerWorkspace',
+    method: 'POST',
+    path: '/api/server/workspaces/:workspaceId/restore',
+    auth: 'session',
+    responses: { 204: null },
   }),
   // Chat's too (D-478): whom the caller blocks, for the whole server.
   read({

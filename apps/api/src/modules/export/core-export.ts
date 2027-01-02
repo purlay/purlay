@@ -35,6 +35,13 @@ const head = [
       access_policy_epoch: 'omit',
       purge_started_at: 'omit',
       purged_at: 'omit',
+      // What the server's administrator did with it, and why: theirs, and no owner can export one that is suspended (D-569).
+      suspended_at: 'omit',
+      suspended_by: 'omit',
+      suspension_reason: 'omit',
+      suspension_lifted_at: 'omit',
+      console_deletion_at: 'omit',
+      console_deletion_by: 'omit',
     },
     (s) => ({ where: sql`id = ${s.workspaceId}`, order: 'id' }),
   ),

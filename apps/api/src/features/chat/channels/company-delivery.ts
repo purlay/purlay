@@ -116,10 +116,8 @@ export const companyFrameProjector =
             const channel = await requireChannelById(database, identity.userId, channelId);
             return channel.workspaceId === context.workspaceId ? frame : undefined;
           } catch (error) {
-            if (
-              error instanceof AppError &&
-              (error.body.code === 'CHANNEL_NOT_FOUND' || error.body.code === 'WORKSPACE_NOT_FOUND')
-            )
+            // A workspace closed since it was asked above, by a deletion or a suspension, has no channel either.
+            if (error instanceof AppError && error.body.code === 'CHANNEL_NOT_FOUND')
               return undefined;
             throw error;
           }

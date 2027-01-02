@@ -1232,6 +1232,8 @@ export const tr = {
   'audit.action.workspace.deletion_requested':
     '{actor} çalışma alanının {when} sonrasında silinmesini istedi',
   'audit.action.workspace.deletion_cancelled': '{actor} çalışma alanının silinmesini geri aldı',
+  'audit.action.workspace.suspended': '{actor} (sunucu yöneticisi) çalışma alanını askıya aldı',
+  'audit.action.workspace.restored': '{actor} (sunucu yöneticisi) çalışma alanını yeniden açtı',
   'audit.filters': 'Kaydı daralt',
   'audit.filter.person': 'Kişi',
   'audit.filter.action': 'İşlem',
@@ -1421,6 +1423,8 @@ export const tr = {
   'audit.kind.audit.exported': 'Denetim kaydı indirildi',
   'audit.kind.workspace.deletion_requested': 'Çalışma alanının silinmesi istendi',
   'audit.kind.workspace.deletion_cancelled': 'Çalışma alanının silinmesi geri alındı',
+  'audit.kind.workspace.suspended': 'Çalışma alanı askıya alındı',
+  'audit.kind.workspace.restored': 'Çalışma alanı yeniden açıldı',
   'audit.action.issue.created': '{actor} bir sorun açtı',
   'audit.action.issue.status_changed': '{actor} bir sorunu {to} olarak işaretledi',
   'audit.action.issue.assigned': '{actor} bir sorunun atandığı kişiyi değiştirdi',
@@ -4708,6 +4712,7 @@ export const tr = {
   'failure.forbiddenWordNamed':
     '“{word}” sözcüğüne bu çalışma alanında izin verilmiyor. Değiştirip yeniden deneyin.',
   'failure.forbiddenWordsLimit': 'Liste bu kadar sözcük alıyor. Önce birkaçını çıkarın.',
+  'failure.workspaceSuspended': 'Bu çalışma alanını sunucu yöneticisi askıya aldı.',
   'failure.twoFactor': 'Bu sunucu önce iki adımlı doğrulamayı açmanızı istiyor.',
   'failure.reauthenticate':
     'Oturumu kapatıp yeniden oturum açın, sonra tekrar deneyin: bu işlem yeniden oturum açılmasını ister.',
@@ -6259,6 +6264,8 @@ export const tr = {
   'admin.search': 'Ad, kullanıcı adı veya e-posta ile ara',
   'admin.audit.action.server.workspace_created': 'Birisi için çalışma alanı açıldı',
   'admin.audit.action.server.workspace_handed_over': 'Çalışma alanının sahipliği devredildi',
+  'admin.audit.action.server.workspace_suspended': 'Çalışma alanı askıya alındı',
+  'admin.audit.action.server.workspace_restored': 'Çalışma alanı yeniden açıldı',
   'admin.workspace.create': 'Çalışma alanı aç',
   'admin.workspace.create.title': 'Birisi için çalışma alanı açın',
   'admin.workspace.create.bodyMailed':

@@ -3,6 +3,7 @@
 *Amended by D-559: the session a denial ends learns that from `GET /api/admission` once, and administrators are mailed that accounts wait.*
 *Amended by D-567: the administrator makes a workspace for somebody, and reads one workspace’s page.*
 *Amended by D-568: which workspaces the console reads is asked in one file, as `existingWorkspace`.*
+*Amended by D-569: the administrator suspends a workspace, and still reads nothing inside it.*
 
 **Numbering.** The administration migrations retain their original branch-local D-277 annotations for checksum compatibility. This record is D-278 after main assigned D-277 to the web module boundaries; no applied SQL was rewritten.
 

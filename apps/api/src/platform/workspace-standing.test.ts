@@ -1,7 +1,6 @@
 /**
- * Every condition on whether a workspace stands is asked through `workspace-standing.ts` (D-568, #2518). A door that
- * writes `deleted_at is null` by hand is not asked what else closes a workspace when that grows, so the source is read
- * here. A new door chooses: `openWorkspace` or `retainableWorkspace`, or `existingWorkspace` with its reason below.
+ * Every condition on whether a workspace stands is asked through `workspace-standing.ts` (D-568, D-569, #2518). A door that
+ * writes `deleted_at is null` by hand lets a suspended workspace through, so the source is read here. A new door chooses: `openWorkspace` or `retainableWorkspace`, or `existingWorkspace` with its reason below.
  *
  * What is read: string and template literals, which is how Kysely and `sql` both name a column. A `row.deleted_at`
  * compared in TypeScript is seen only where the column is selected by name. Not seen either, and for a reader to find: a
@@ -24,8 +23,12 @@ interface Allowed {
 /** Keyed by file and top-level declaration: where the column itself is still named, and why that is no door. */
 const BY_HAND: Readonly<Record<string, Allowed>> = {
   'modules/administration/inventory.ts workspaceRows': {
-    count: 2,
-    why: 'the column shown and the `deleted` filter of the console',
+    count: 3,
+    why: 'the columns shown and the `deleted` filter of the console',
+  },
+  'modules/administration/inventory.ts listServerUsers': {
+    count: 1,
+    why: 'the accounts’ own suspension, in a statement that reads workspaces beside them',
   },
   'modules/administration/inventory.ts listServerAudit': {
     count: 1,
@@ -39,10 +42,17 @@ const BY_HAND: Readonly<Record<string, Allowed>> = {
     count: 1,
     why: 'the column `leftWithNobody` reads: an owner is counted by the deletion alone',
   },
-  'modules/workspaces/deletion.ts lockedRow': { count: 1, why: 'reads the date of the deletion' },
-  'modules/workspaces/deletion.ts scheduledDeletionsOf': {
-    count: 3,
-    why: 'the deleted ones themselves: their column, the condition and the order',
+  'modules/administration/workspace-suspension.ts holdWorkspaceFor': {
+    count: 1,
+    why: 'reads whether it is suspended already',
+  },
+  'modules/workspaces/deletion.ts lockedRow': {
+    count: 2,
+    why: 'reads the date of the deletion, and a suspension for the refusal of its owner',
+  },
+  'modules/workspaces/closed-workspaces.ts closedWorkspacesOf': {
+    count: 5,
+    why: 'the closed ones themselves: the two columns, the condition on the deleted ones and the order',
   },
   'modules/workspaces/deletion-purge.ts claimDue': {
     count: 1,
@@ -89,8 +99,16 @@ const EXISTING: Readonly<Record<string, Allowed>> = {
     count: 1,
     why: 'a rule about owners: it can still be handed over (D-567)',
   },
+  'modules/administration/workspace-suspension.ts holdWorkspaceFor': {
+    count: 1,
+    why: 'the console: one that is suspended already is lifted',
+  },
   'modules/attachments/quota.ts operateQuota': { count: 1, why: "the operator's command" },
   'modules/entitlements/apply.ts applyEntitlements': { count: 1, why: "the operator's grants" },
+  'modules/export/requests.ts makeExport': {
+    count: 1,
+    why: 'the guard follows, and its refusal is what the export says it failed by',
+  },
   'modules/github/app.ts placeOf': { count: 1, why: 'only where the browser returns to' },
   'modules/inbox/sink.ts notificationSink': {
     count: 1,
@@ -143,6 +161,14 @@ const EXISTING: Readonly<Record<string, Allowed>> = {
     why: 'a sign-in: its liveness sweep would end the session as signed out',
   },
   'platform/outbox-ledger-command.ts runLedger': { count: 1, why: 'the operator reads a ledger' },
+  'platform/tenancy.ts readWorkspaceMembership': {
+    count: 1,
+    why: 'the guard: refuses a suspended one itself, with the reason',
+  },
+  'platform/tenancy.ts requireStillAtWork': {
+    count: 1,
+    why: 'the guard after a wait: refuses a suspended one itself, with the reason',
+  },
   'platform/workspace-access-facts.ts readWorkspaceAccessFacts': {
     count: 1,
     why: "facts about an assurance, not standing: a guard answers that, and a person's own export needs none",
@@ -169,7 +195,8 @@ const literalText = (node: ts.Node): string | undefined => {
 const FROM_WORKSPACES = /\b(?:from|join|update)\s+workspaces\b/i;
 const ALIAS_IN_SQL =
   /\bworkspaces\s+(?:as\s+)?(?!(?:where|on|join|left|inner|cross|set|order|group|and)\b)([a-z_]+)/gi;
-const COLUMN = /(?<![\w$])(?:(\$\{\}|\w+)\.)?deleted_at(?!\w)/g;
+const COLUMN =
+  /(?<![\w$])(?:(\$\{\}|\w+)\.)?(?:deleted_at|suspended_at|suspension_lifted_at)(?!\w)/g;
 
 /** Every name the table goes by in these files: a condition may be written where the alias was not. */
 const namesOfTheTable = (files: readonly ts.SourceFile[]): ReadonlySet<string> => {
@@ -307,6 +334,20 @@ describe("a workspace's standing", () => {
   });
 });
 
+describe('the guard’s refusal of a workspace', () => {
+  test('is never caught by one of its two codes alone', () => {
+    const CAUGHT = /\.code\s*[!=]==\s*'(WORKSPACE_NOT_FOUND|WORKSPACE_SUSPENDED)'/g;
+    const alone = theSource()
+      .filter((file) => {
+        const codes = new Set([...file.text.matchAll(CAUGHT)].map((match) => match[1]));
+        return codes.size > 0 && !file.text.includes('refusesTheWorkspace(');
+      })
+      .map((file) => file.fileName);
+    // `null` for whoever is no longer in it; of a suspended one the error goes on, and the export says so.
+    expect(alone).toEqual(['modules/export/requests.ts']);
+  });
+});
+
 describe('the reader of the source', () => {
   const seen = (code: string): number =>
     Object.values(read([source('planted.ts', code)]).byHand).reduce((sum, count) => sum + count, 0);
@@ -336,6 +377,8 @@ describe('the reader of the source', () => {
       'sql`join workspaces held on true where held.deleted_at is null`;',
     ],
     ['a template without one', 'sql`select 1 from workspaces where deleted_at is null`;'],
+    ['the suspension', "db.selectFrom('workspaces').where('suspended_at', 'is', null);"],
+    ['the lift', "db.selectFrom('workspaces').where('suspension_lifted_at', 'is', null);"],
     [
       'a template whose alias is a value',
       'sql`and ${sql.ref(`${workspace}.deleted_at`)} is null`;',
@@ -350,6 +393,7 @@ describe('the reader of the source', () => {
 
   test.each([
     ['of another table', "db.selectFrom('users').where('users.deleted_at', 'is', null);"],
+    ['of a suspended account', "db.selectFrom('users').where('suspended_at', 'is', null);"],
     [
       'of another table, without its name',
       "db.selectFrom('users').where('deleted_at', 'is', null);",

@@ -58,6 +58,7 @@ export const ADMIN_WORKSPACE: ServerWorkspace = {
       canSignIn: true,
     },
   ],
+  suspension: null,
   hasUsableOwner: true,
   usedBytes: '2048',
   quotaBytes: '4096',

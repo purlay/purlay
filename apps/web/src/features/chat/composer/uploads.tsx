@@ -49,6 +49,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { createOutbox, type Outbox, type Upload, type Waiting } from './outbox';
+import { WORKSPACE_REFUSALS } from './workspace-refusal';
 
 const OutboxContext = createContext<Outbox | null>(null);
 
@@ -245,12 +246,10 @@ const uploadRefusal = (
       return { text: t('upload.why.storage'), retry: true };
     case 'UNAUTHENTICATED':
       return { text: t('upload.why.session'), retry: true };
-    // The workspace answers a person who is no longer in it as one that does not exist (404, never
-    // 403): taken out of it, or it was deleted. The same bytes would be refused the same way.
     case 'WORKSPACE_ACCESS_REQUIRED':
-      return { text: t('failure.workspaceAccess'), retry: false };
     case 'WORKSPACE_NOT_FOUND':
-      return { text: t('upload.why.notInWorkspace'), retry: false };
+    case 'WORKSPACE_SUSPENDED':
+      return { text: t(WORKSPACE_REFUSALS[reason]), retry: false };
     // Nothing more to say than that it did not: the server's fault, or a refusal no upload meets.
     case 'LENGTH_REQUIRED':
     case 'ATTACHMENT_ID_CONFLICT':

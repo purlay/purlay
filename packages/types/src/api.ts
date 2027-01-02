@@ -99,6 +99,15 @@ export type PageQuery = Static<typeof PageQuery>;
 export const WorkspaceDeletion = Type.Object({ workspace: Workspace, purgeAt: Timestamp });
 export type WorkspaceDeletion = Static<typeof WorkspaceDeletion>;
 
+/** A workspace the server's administrator has suspended, as those who are in it are told of it (D-569). */
+export const SuspendedWorkspace = Type.Object({
+  workspace: Workspace,
+  suspendedAt: Timestamp,
+  /** In the administrator's own words; text, never markup. */
+  reason: Type.String(),
+});
+export type SuspendedWorkspace = Static<typeof SuspendedWorkspace>;
+
 /** The languages the server writes to a person in, on a device and by letter — the interface's own (D-41). */
 export const PushLocale = Type.Union([Type.Literal('en'), Type.Literal('tr')]);
 export type PushLocale = Static<typeof PushLocale>;
@@ -149,6 +158,11 @@ export const MeResponse = Type.Object({
    * Empty for anybody who owns none.
    */
   scheduledDeletions: Type.Array(WorkspaceDeletion),
+  /**
+   * The workspaces the caller is in that the server's administrator has suspended (D-569): not in `memberships`, since an older
+   * client takes each of those for one it can open. Left out by an older server.
+   */
+  suspendedWorkspaces: Type.Optional(Type.Array(SuspendedWorkspace)),
   /**
    * The modules this server runs, by the words an operator writes in `MODULES` (D-250): the screens, routes and
    * shortcuts of a module that is not here are not drawn. Asked here, not of the public `GET /api/client`, because
@@ -980,6 +994,9 @@ export const AUDIT_ACTIONS = [
   'workspace.time_zone_changed',
   /** The server's administrator made a member the owner, as no owner could sign in (D-567): the role they had before. */
   'workspace.handed_over',
+  /** The server's administrator closed the workspace to everybody in it, and opened it again (D-569): never why. */
+  'workspace.suspended',
+  'workspace.restored',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',
@@ -1152,6 +1169,8 @@ export const CORE_AUDIT_ACTIONS = [
   'workspace.forbidden_words_changed',
   'workspace.time_zone_changed',
   'workspace.handed_over',
+  'workspace.suspended',
+  'workspace.restored',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',

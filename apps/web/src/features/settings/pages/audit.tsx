@@ -461,7 +461,10 @@ export const AuditPage = (): React.JSX.Element => {
         });
       }
       case 'workspace.deletion_cancelled':
-        return t('audit.action.workspace.deletion_cancelled', { actor });
+      // Read once it was lifted: while it lasts nobody opens the trail (D-569).
+      case 'workspace.suspended':
+      case 'workspace.restored':
+        return t(`audit.action.${action}`, { actor });
       // By id, never by words (D-254, D-364): who, and for a change of state or archive, to what. `issue.*` is the history the
       // issues module wrote before projects absorbed it, read as it was written.
       case 'issue.created':

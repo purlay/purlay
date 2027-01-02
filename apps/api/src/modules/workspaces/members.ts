@@ -26,6 +26,7 @@ import type { Clock } from '../../platform/clock';
 import { recordAudit } from '../audit/audit';
 import { AppError } from '../../platform/errors';
 import { workspaceNotFound, type WorkspaceContext } from '../../platform/tenancy';
+import { requireNotSuspended, SUSPENSION_COLUMNS } from '../../platform/workspace-standing';
 import { asProfile, PROFILE_COLUMNS } from './profile';
 import { guestAccessRecipients } from './guest-audience';
 import { requireWorkspaceCapabilityNow } from './provisioning/authority';
@@ -46,15 +47,20 @@ const forbidden = (): AppError =>
 const notFound = (): AppError =>
   new AppError({ code: 'USER_NOT_FOUND', message: 'That person is not in this workspace.' });
 
-/** Takes the workspace row's lock, which every change to its members waits on. */
-const lockWorkspace = async (executor: Executor, context: WorkspaceContext): Promise<void> => {
+/**
+ * Takes the workspace row's lock, which every change to its members waits on, and answers its suspension as it is by then, for
+ * whoever did not ask the guard again after the wait (D-569).
+ */
+const lockWorkspace = async (
+  executor: Executor,
+  context: WorkspaceContext,
+): Promise<Parameters<typeof requireNotSuspended>[1]> =>
   await executor
     .selectFrom('workspaces')
-    .select('id')
+    .select(SUSPENSION_COLUMNS)
     .where('id', '=', context.workspaceId)
     .forUpdate()
-    .execute();
-};
+    .executeTakeFirstOrThrow(workspaceNotFound);
 
 /** The caller's and the target's roles as they are under the workspace's lock. */
 const rolesUnderLock = async (
@@ -229,7 +235,7 @@ export const leaveWorkspace = async (
   readonly notifyUserIds?: readonly string[];
   readonly endedCompanySessionIds?: readonly string[];
 }> => {
-  await lockWorkspace(executor, context);
+  const suspension = await lockWorkspace(executor, context);
   const row = await executor
     .selectFrom('workspace_members')
     .select(['role', 'access_kind'])
@@ -238,6 +244,7 @@ export const leaveWorkspace = async (
     .executeTakeFirst();
   // Removed at that moment, by somebody whose change came first: they are out, as they asked to be.
   if (row === undefined) throw workspaceNotFound();
+  requireNotSuspended(context.workspaceId, suspension);
   if (row.role === 'owner')
     await keepAnOwner(executor, server, context.workspaceId, { leaving: [context.userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(

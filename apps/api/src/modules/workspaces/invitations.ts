@@ -57,7 +57,7 @@ import {
   requireLegacyAdmissionOpen,
   recordLegacyManualAdmission,
 } from './provisioning/legacy-writers';
-import { openWorkspace } from '../../platform/workspace-standing';
+import { openWorkspace, refusesTheWorkspace } from '../../platform/workspace-standing';
 
 export const notFound = (): AppError =>
   new AppError({
@@ -384,7 +384,9 @@ const opened = async (
       throw notFound();
     const manager = await requireWorkspaceMembership(executor, row.created_by, row.id).catch(
       (error: unknown) => {
-        if (error instanceof AppError && error.status === 404) throw notFound();
+        // Whoever made it is asked about, and whoever opens it is told: never why a workspace is closed.
+        if (refusesTheWorkspace(error) || (error instanceof AppError && error.status === 404))
+          throw notFound();
         throw error;
       },
     );

@@ -31,6 +31,7 @@ import { aRoom, type Room } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
 import { aPasskeyRow, type PasskeyRow } from '../../testing/passkeys';
 import { aMemoryStore, type MemoryStore } from '../../testing/storage';
+import { markSuspended } from '../../testing/suspension-world';
 import { storeUpload } from '../attachments/uploads';
 import { sendMessage } from '../../features/chat/messages/messages';
 import { exportPerson } from './personal';
@@ -665,6 +666,31 @@ describe('integration: exporting a person’s own data', () => {
       expect(rows.find((row) => row['id'] === item.id)).toMatchObject({ deletion_id: deletion });
       expect(rows.filter((row) => row['deleted_at'] !== null)).toHaveLength(1);
       expect(rows.every((row) => !('deleted_by' in row))).toBe(true);
+    });
+  });
+
+  test('holds what they wrote in a workspace that is suspended, as before (D-569)', async () => {
+    await withRollback(async (db) => {
+      const { store, pat, a } = await aPersonWithAFootprint(db);
+      const written = async (): Promise<unknown> => {
+        const target = join(await mkdtemp(join(tmpdir(), 'purlay-suspended-')), 'out');
+        await exportPerson(
+          {
+            database: db,
+            clock,
+            log: aRecordingLogger().log,
+            storage: store,
+            personalCatalogue: personalExportCatalogue,
+          },
+          { id: pat.userId, username: pat.username },
+          target,
+        );
+        return [await lines(target, 'messages'), await lines(target, 'attachments')];
+      };
+      const before = await written();
+      expect(JSON.stringify(before)).toContain(a.workspaceId);
+      await markSuspended(db, a.workspaceId, NOW);
+      expect(await written()).toEqual(before);
     });
   });
 

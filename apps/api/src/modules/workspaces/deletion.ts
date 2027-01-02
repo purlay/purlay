@@ -7,11 +7,13 @@
  *   them; a stranger is the stranger's `404`.
  * - **Gone at once, for everybody**: `deleted_at` is set, and the tenancy guard has always refused a
  *   workspace with it — every route, every socket's next subscription, every invitation link. Its owners
- *   alone still see it, as a deletion they can take back (`scheduledDeletionsOf`, read with `GET /api/me`).
+ *   alone still see it, as a deletion they can take back (`closed-workspaces.ts`, read with `GET /api/me`).
  * - **Taken back by any owner**, not only the one who asked: until the job claims it, under the row's lock,
  *   which taking it back waits on too — so a cancellation and the erasure cannot both win.
  * - **Asked twice is asked once** (D-33): the second answers the first's schedule and records nothing; taken
  *   back twice, the same.
+ * - **Not of one the server's administrator suspended** (D-569): its owner is refused. Taken back it may be, and is then
+ *   suspended as before.
  * - **On the workspace's trail**, both, with when its content goes — not the name, which the row keeps.
  */
 import type { Executor, Transaction } from '@purlay/db';
@@ -23,6 +25,7 @@ import {
 import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { workspaceNotFound, type DeletionContext } from '../../platform/tenancy';
+import { requireNotSuspended } from '../../platform/workspace-standing';
 import { recordAudit } from '../audit/audit';
 import { holdWorkspacesAlone } from '../auth/person-locks';
 import type { WorkspaceChannels } from './channels-port';
@@ -37,7 +40,7 @@ const started = (): AppError =>
   });
 
 /** When a workspace whose deletion was asked for at this instant loses its content. */
-const purgeAtFor = (deletedAt: Date): string =>
+export const purgeAtFor = (deletedAt: Date): string =>
   new Date(deletedAt.getTime() + WORKSPACE_DELETION_GRACE_DAYS * DAY_MS).toISOString();
 
 /** The row under its lock, which the job's claim and every other deletion request wait on. */
@@ -47,10 +50,23 @@ const lockedRow = async (
 ): Promise<{
   readonly workspace: Workspace;
   readonly deletedAt: Date | null;
+  readonly suspension: {
+    readonly suspended_at: Date | null;
+    readonly suspension_reason: string | null;
+  };
 }> => {
   const row = await executor
     .selectFrom('workspaces')
-    .select(['id', 'name', 'slug', 'avatar_url', 'deleted_at', 'purge_started_at'])
+    .select([
+      'id',
+      'name',
+      'slug',
+      'avatar_url',
+      'deleted_at',
+      'purge_started_at',
+      'suspended_at',
+      'suspension_reason',
+    ])
     .where('id', '=', context.workspaceId)
     .forUpdate()
     .executeTakeFirst();
@@ -70,11 +86,12 @@ const lockedRow = async (
   return {
     workspace: { id: row.id, name: row.name, slug: row.slug, avatarUrl: row.avatar_url },
     deletedAt: row.deleted_at === null ? null : new Date(row.deleted_at),
+    suspension: row,
   };
 };
 
 /** Everyone in it and every channel of it: who is told it went, or came back, after the commit. */
-const audience = async (
+export const workspaceAudience = async (
   executor: Executor,
   channels: WorkspaceChannels,
   workspaceId: string,
@@ -111,7 +128,8 @@ export const askToDelete = async (
   channels: WorkspaceChannels,
 ): Promise<Asked> => {
   await holdWorkspacesAlone(executor, [context.workspaceId]);
-  const { workspace, deletedAt } = await lockedRow(executor, context);
+  const { workspace, deletedAt, suspension } = await lockedRow(executor, context);
+  if (deletedAt === null) requireNotSuspended(context.workspaceId, suspension);
   if (confirm.normalize('NFC') !== workspace.name.normalize('NFC')) {
     throw new AppError({
       code: 'VALIDATION_FAILED',
@@ -143,7 +161,7 @@ export const askToDelete = async (
   });
   return {
     deletion: { workspace, purgeAt },
-    ...(await audience(executor, channels, context.workspaceId)),
+    ...(await workspaceAudience(executor, channels, context.workspaceId)),
   };
 };
 
@@ -171,47 +189,6 @@ export const takeBackDeletion = async (
     targetType: 'workspace',
     targetId: context.workspaceId,
   });
-  const { memberIds } = await audience(executor, channels, context.workspaceId);
+  const { memberIds } = await workspaceAudience(executor, channels, context.workspaceId);
   return { memberIds };
-};
-
-/**
- * The deletions this person can still take back: workspaces they own, asked for and not yet claimed by
- * the job. Not scoped by a context, as `membershipsOf` is not: the filter is the person, an owner's row.
- */
-export const scheduledDeletionsOf = async (
-  executor: Executor,
-  userId: string,
-): Promise<readonly WorkspaceDeletion[]> => {
-  const rows = await executor
-    .selectFrom('workspace_members')
-    .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select([
-      'workspaces.id',
-      'workspaces.name',
-      'workspaces.slug',
-      'workspaces.avatar_url',
-      'workspaces.deleted_at',
-    ])
-    .where('workspace_members.user_id', '=', userId)
-    .where('workspace_members.role', '=', 'owner')
-    .where('workspaces.deleted_at', 'is not', null)
-    .where('workspaces.purge_started_at', 'is', null)
-    .orderBy('workspaces.deleted_at', 'asc')
-    .execute();
-  return rows.flatMap((row) =>
-    row.deleted_at === null
-      ? []
-      : [
-          {
-            workspace: {
-              id: row.id,
-              name: row.name,
-              slug: row.slug,
-              avatarUrl: row.avatar_url,
-            },
-            purgeAt: purgeAtFor(new Date(row.deleted_at)),
-          },
-        ],
-  );
 };

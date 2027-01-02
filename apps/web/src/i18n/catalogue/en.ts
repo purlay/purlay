@@ -1230,6 +1230,10 @@ export const en = {
   'audit.action.workspace.deletion_requested':
     '{actor} asked for the workspace to be deleted after {when}',
   'audit.action.workspace.deletion_cancelled': '{actor} took back the workspace’s deletion',
+  'audit.action.workspace.suspended':
+    '{actor}, administrator of the server, suspended the workspace',
+  'audit.action.workspace.restored':
+    '{actor}, administrator of the server, opened the workspace again',
   'audit.filters': 'Narrow the log',
   'audit.filter.person': 'Person',
   'audit.filter.action': 'Action',
@@ -1419,6 +1423,8 @@ export const en = {
   'audit.kind.audit.exported': 'Audit log downloaded',
   'audit.kind.workspace.deletion_requested': 'Workspace deletion asked for',
   'audit.kind.workspace.deletion_cancelled': 'Workspace deletion taken back',
+  'audit.kind.workspace.suspended': 'Workspace suspended',
+  'audit.kind.workspace.restored': 'Workspace opened again',
   'audit.action.issue.created': '{actor} made an issue',
   'audit.action.issue.status_changed': '{actor} marked an issue {to}',
   'audit.action.issue.assigned': '{actor} changed who an issue is given to',
@@ -4821,6 +4827,7 @@ export const en = {
   'failure.forbiddenWordNamed':
     '“{word}” is not allowed in this workspace. Change it and try again.',
   'failure.forbiddenWordsLimit': 'That is as many words as the list holds. Take some off first.',
+  'failure.workspaceSuspended': 'The administrator of this server has suspended this workspace.',
   'failure.twoFactor': 'This server asks you to turn on two-step verification first.',
   'failure.reauthenticate':
     'Sign out and sign in again, then try once more: this needs a fresh sign-in.',
@@ -6369,6 +6376,8 @@ export const en = {
   'admin.search': 'Search by name, username or email',
   'admin.audit.action.server.workspace_created': 'Workspace made for somebody',
   'admin.audit.action.server.workspace_handed_over': 'Workspace handed to a new owner',
+  'admin.audit.action.server.workspace_suspended': 'Workspace suspended',
+  'admin.audit.action.server.workspace_restored': 'Workspace opened again',
   'admin.workspace.create': 'Make a workspace',
   'admin.workspace.create.title': 'Make a workspace for somebody',
   'admin.workspace.create.bodyMailed':

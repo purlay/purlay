@@ -3,6 +3,7 @@ import type { ChannelDeliveryScope } from '../../../platform/ports/channel-deliv
 import { currentRequest, withinRequest } from '../../../platform/logging';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { AppError } from '../../../platform/errors';
+import { refusesTheWorkspace } from '../../../platform/workspace-standing';
 import type { GuestMembershipAccess } from '@purlay/types';
 import type { ChatDb } from '../schema';
 import type { ChannelContext } from './guard';
@@ -68,9 +69,8 @@ export const liveChannelScope = (): ((
                   return true;
                 } catch (error) {
                   if (
-                    error instanceof AppError &&
-                    (error.body.code === 'WORKSPACE_NOT_FOUND' ||
-                      error.body.code === 'ROUTE_NOT_FOUND')
+                    refusesTheWorkspace(error) ||
+                    (error instanceof AppError && error.body.code === 'ROUTE_NOT_FOUND')
                   )
                     return false;
                   throw error;

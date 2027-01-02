@@ -19,6 +19,7 @@ import { workspaceNotFound } from '../../platform/tenancy';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import type { EntitlementCatalogue } from '../entitlements/apply';
 import { administratorCandidates } from './administrator-candidate';
+import { suspendedBy, suspensionView, type SuspensionRow } from './suspension-view';
 import type { ServerAdminSession } from '../auth/server-administrator';
 import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
@@ -268,7 +269,7 @@ const grantsOf = async (
 };
 
 /** One row of the console's inventory, as the database answers it. */
-interface WorkspaceRow {
+interface WorkspaceRow extends SuspensionRow {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
@@ -309,10 +310,13 @@ const workspaceRows = async (
       'w.created_at',
       'w.deleted_at',
       'w.purged_at',
+      'w.suspended_at',
+      'w.suspension_reason',
       'w.storage_quota_bytes',
     ])
     .select([
       used.as('used'),
+      suspendedBy.as('suspended_by'),
       sql<string>`(select count(*) from workspace_members m where m.workspace_id = w.id)`.as(
         'members',
       ),
@@ -397,6 +401,7 @@ const workspaceViews = async (
     createdAt: row.created_at.toISOString(),
     deletedAt: iso(row.deleted_at),
     purgedAt: iso(row.purged_at),
+    suspension: suspensionView(row),
     memberCount: Number(row.members),
     ownerCount: Number(row.owners_count),
     owners: row.owners.map((owner) => ({

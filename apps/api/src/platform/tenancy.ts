@@ -32,7 +32,7 @@ import { currentRequest } from './logging';
 import { asGrants, grantColumns } from './grants';
 import { inTheCore } from './module-budget';
 import { activeWorkspaceMembership } from './membership-access';
-import { openWorkspace } from './workspace-standing';
+import { existingWorkspace, requireNotSuspended, SUSPENSION_COLUMNS } from './workspace-standing';
 import { requireWorkspaceContentAccess } from './workspace-content-access';
 
 export {
@@ -149,6 +149,10 @@ export const workspaceNotFound = (): AppError =>
  * requires `deleted_at IS NULL`, so a membership row that outlives its workspace
  * mints nothing.
  *
+ * **Then the suspension (D-569)**, in the same statement: `403 WORKSPACE_SUSPENDED` with the administrator's reason, whatever the
+ * role, and only once the membership is known and a guest's access live. So a stranger, a guest whose time is over and a
+ * session limited to another company's workspace are told what they are told of any other.
+ *
  * **Then the grant (D-289).** The workspace's grants are read in the same statement, so they are of the same snapshot as the
  * membership and no node can hold them stale. A request of a module the workspace is not granted is turned away as a path
  * nobody has, which is what a module that is not run answers. It is asked after the membership and not before: a person who is
@@ -172,11 +176,12 @@ const readWorkspaceMembership = async (
       'workspace_members.guest_expires_at',
       'workspace_members.guest_modules',
       'workspaces.access_policy_epoch',
+      ...SUSPENSION_COLUMNS,
       ...grantColumns,
     ])
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', '=', userId)
-    .where(openWorkspace('workspaces'))
+    .where(existingWorkspace('workspaces'))
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
     .executeTakeFirst();
 
@@ -199,6 +204,7 @@ const readWorkspaceMembership = async (
       row.guest_modules.filter((module) => granted === null || granted.has(module)),
     );
   }
+  requireNotSuspended(workspaceId, row);
   if (request?.module !== undefined && modules !== null && !modules.has(request.module)) {
     policy?.refused(request.module);
     throw routeNotFound();
@@ -242,13 +248,14 @@ export const requireStillAtWork = async (
   const now = await executor
     .selectFrom('workspace_members')
     .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select(['workspace_members.role', 'workspace_members.access_kind'])
+    .select(['workspace_members.role', 'workspace_members.access_kind', ...SUSPENSION_COLUMNS])
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', '=', userId)
-    .where(openWorkspace('workspaces'))
+    .where(existingWorkspace('workspaces'))
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
     .executeTakeFirst();
   if (now === undefined) throw workspaceNotFound();
+  requireNotSuspended(workspaceId, now);
   const lowered =
     (role === 'owner' && now.role !== 'owner') || (role === 'admin' && now.role === 'member');
   if (lowered || (now.access_kind === 'guest') !== (guest !== undefined))

@@ -37,15 +37,14 @@ import {
   type StopMissedMailRequest,
 } from '@purlay/types';
 import { DAY_MS, HOUR_MS, type Clock } from '../../../platform/clock';
-import { channelAudienceQuery, visibleChannelIds } from '../channels/guard';
+import { channelAudienceQuery } from '../channels/guard';
 import { notHiddenBy } from '../messages/hidden';
 import { AppError } from '../../../platform/errors';
 import type { Logger } from '../../../platform/logging';
 import { codeOf, type MailMessage, type SendMail } from '../../../platform/mail';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { randomToken, tokenDigest } from '../../../platform/tokens';
 import { atomicallyOn } from '../../../platform/transactions';
-import { inDeepWork } from '../../../modules/workspaces/deep-work';
+import { outsideSuspendedWorkspaces, standing } from './missed-mail-standing';
 import { missedLetter, type MissedConversation, type MissedWorkspace } from './missed-mail-letter';
 import {
   MISSED_MAIL_CLAIM_MS,
@@ -70,7 +69,7 @@ const MISSED_MAIL_TYPES: readonly NotificationType[] = CHAT_NOTIFICATION_KINDS.f
   (kind) => kind.mailed,
 ).map((kind) => kind.type);
 /** Notifications one letter takes at most; more wait for the next. */
-const BATCH_MAX = 200;
+export const BATCH_MAX = 200;
 
 const refusedOn = (): AppError =>
   new AppError({
@@ -183,41 +182,6 @@ const mailablePerson = (
     .where('deleted_at', 'is', null)
     .where('suspended_at', 'is', null)
     .where('email_verified', '=', true);
-
-/** The person's context in a workspace, or null where they are no longer in it. */
-const memberOf = async (
-  transaction: ChatTx,
-  userId: string,
-  workspaceId: string,
-): Promise<WorkspaceContext | null> => {
-  try {
-    return await requireWorkspaceMembership(transaction, userId, workspaceId);
-  } catch (error) {
-    if (error instanceof AppError && error.body.code === 'WORKSPACE_NOT_FOUND') return null;
-    throw error;
-  }
-};
-
-/** What each workspace of these rows is for the person now: held, gone, or the channels they can see. */
-const standing = async (
-  transaction: ChatTx,
-  userId: string,
-  workspaceIds: readonly string[],
-  now: Date,
-): Promise<ReadonlyMap<string, 'held' | ReadonlySet<string>>> => {
-  const result = new Map<string, 'held' | ReadonlySet<string>>();
-  for (const workspaceId of workspaceIds) {
-    const context = await memberOf(transaction, userId, workspaceId);
-    if (context === null) {
-      result.set(workspaceId, new Set());
-    } else if ((await inDeepWork(transaction, workspaceId, [userId], now)).has(userId)) {
-      result.set(workspaceId, 'held');
-    } else {
-      result.set(workspaceId, new Set(await visibleChannelIds(transaction, context)));
-    }
-  }
-  return result;
-};
 
 /** The messages a letter quotes, with where they are: one statement for the whole letter. */
 const messagesOf = async (
@@ -357,6 +321,8 @@ const takeLetter = async (
     .where('type', 'in', MISSED_MAIL_TYPES)
     .where('created_at', '>=', person.missed_mail_since)
     .where('created_at', '<=', new Date(now.getTime() - MISSED_MAIL_DELAY_MS))
+    // Left out here too, and not only held: the oldest `BATCH_MAX` of one workspace would stand before all others for a year.
+    .where(outsideSuspendedWorkspaces(sql.ref('notifications.workspace_id')))
     .orderBy('created_at')
     .orderBy('id')
     .limit(BATCH_MAX)
@@ -574,7 +540,8 @@ export const mailMissedMessages = async (
           .where('n.mailed_at', 'is', null)
           .where('n.type', 'in', MISSED_MAIL_TYPES)
           .whereRef('n.created_at', '>=', 'u.missed_mail_since')
-          .where('n.created_at', '<=', new Date(now.getTime() - MISSED_MAIL_DELAY_MS)),
+          .where('n.created_at', '<=', new Date(now.getTime() - MISSED_MAIL_DELAY_MS))
+          .where(outsideSuspendedWorkspaces(sql.ref('n.workspace_id'))),
       ),
     )
     .orderBy('u.id')

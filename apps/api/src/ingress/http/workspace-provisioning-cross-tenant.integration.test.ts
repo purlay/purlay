@@ -33,6 +33,7 @@ import { PROVISIONING_CROSS_TENANT } from '../../testing/cross-tenant';
 import { setupCompanyNative } from '../../testing/company-native-auth';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { aSession } from '../../testing/signed-in';
+import { markLifted, markSuspended } from '../../testing/suspension-world';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
 import { createApp } from './app';
 
@@ -314,6 +315,19 @@ describe('integration: dedicated source and directory tenant crossings', () => {
           body: refusal,
         });
       }
+      // Suspended, its owner is told so and a stranger what they were told before; lifted, it is answered (D-569).
+      await markSuspended(owned.db, f.workspaceId, systemClock.now());
+      const closed = await f.call(method, prepared.path, f.owner, prepared.body);
+      expect(closed.status).toBe(403);
+      expect(await closed.json()).toMatchObject({
+        error: { code: 'WORKSPACE_SUSPENDED', details: { workspaceId: f.workspaceId } },
+      });
+      const outside = await f.call(method, prepared.path, f.stranger, prepared.body);
+      expect({ status: outside.status, body: await outside.json() }).toEqual({
+        status: 404,
+        body: refusal,
+      });
+      await markLifted(owned.db, f.workspaceId, systemClock.now());
       const positive = await f.call(method, prepared.path, f.owner, prepared.body);
       if (prepared.schema !== undefined) await decoded(positive, prepared.schema, prepared.status);
       else {

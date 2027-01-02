@@ -148,7 +148,7 @@ export const purgeTrashOfAll = async (
     .distinct()
     .where('work_items.deletion_id', 'is not', null)
     .where('work_items.deleted_at', '<=', dueBefore(clock))
-    .where(retainableWorkspace('workspaces'))
+    .where(retainableWorkspace(clock.now(), 'workspaces'))
     .execute();
   let deletions = 0;
   const failed: { readonly workspaceId: string; readonly error: unknown }[] = [];
@@ -163,7 +163,7 @@ export const purgeTrashOfAll = async (
             .selectFrom('workspaces')
             .select('id')
             .where('id', '=', workspaceId)
-            .where(retainableWorkspace())
+            .where(retainableWorkspace(clock.now()))
             .executeTakeFirst();
           if (standing === undefined) return 0;
           return await purgeTrash(transaction, clock, workspaceId);

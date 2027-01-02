@@ -211,6 +211,23 @@ describe('opening it', () => {
     expect(view.queryByRole('menu')).toBeNull();
     view.unmount();
   });
+
+  test('where the phone tells the long press itself, the tap that ends it goes nowhere too', async () => {
+    const view = await open();
+    const row = rowOf(view, 'incidents');
+    const before = view.world.history.stack.length;
+    act(() => {
+      fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 30, clientY: 200 });
+      fireEvent.contextMenu(row, { clientX: 30, clientY: 200 });
+    });
+    await settle();
+    expect(await view.findByRole('menu', { name: 'Actions for #incidents' })).toBeDefined();
+    act(() => {
+      fireEvent.click(row);
+    });
+    expect(view.world.history.stack.length).toBe(before);
+    view.unmount();
+  });
 });
 
 describe('what it offers', () => {

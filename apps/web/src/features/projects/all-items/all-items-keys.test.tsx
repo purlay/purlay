@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '
 import { fireEvent, within } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
+import { IDS } from '../../../testing/fixtures';
 import { installInView, type InView } from '../../../testing/in-view';
 import { person } from '../../../testing/user';
 import {
@@ -86,6 +87,18 @@ describe('item keys on a row', () => {
     await person().click(at.view.getByRole('button', { name: 'Undo' }));
     await settle();
     expect(assignees(at)).toEqual([null, null, null]);
+  });
+
+  scene('I takes a row from whoever has it, and sends nothing for one already mine', async () => {
+    const at = await visit({
+      items: [inIzmir(1, { assigneeId: IDS.alice }), inGebze(2, { assigneeId: IDS.me })],
+    });
+    await key(at, 2, 'i');
+    expect(at.changed).toEqual([]);
+    expect(toasts(at, /^Nothing to change/u)).toBe(0);
+    await key(at, 1, 'i');
+    expect(at.changed[0]?.changes.map((change) => change.itemId)).toEqual([id(1)]);
+    expect([1, 2].map((n) => at.held.get(id(n))?.assigneeId)).toEqual([IDS.me, IDS.me]);
   });
 
   scene(

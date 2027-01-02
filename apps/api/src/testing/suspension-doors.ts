@@ -13,6 +13,7 @@ export type Door =
 
 const MISSED_MAIL = 'apps/api/src/features/chat/notifications/missed-mail.integration.test.ts';
 const EXPORTS = 'apps/api/src/ingress/http/exports.integration.test.ts';
+const CONSOLE_DELETION = 'apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts';
 const SOCKETS = 'apps/api/src/ingress/ws/workspace-suspension.integration.test.ts';
 const byItsCondition = (what: string): Door => ({
   owed: 'piece 3',
@@ -129,8 +130,8 @@ export const BESIDES: Readonly<Record<string, Door>> = {
   },
   'the reason on a failed scheduled message': { owed: 'piece 3', what: '`scheduled-list.tsx`' },
   'the administrator’s deletion': {
-    owed: 'piece 4',
-    what: 'asked for and taken back from the console; the purge empties the reason too',
+    test: 'a suspended workspace is deleted and taken back, and is suspended as it was',
+    in: CONSOLE_DELETION,
   },
   'the console’s page': { owed: 'piece 5', what: 'the act, its question and the filter' },
   'the member’s page': {

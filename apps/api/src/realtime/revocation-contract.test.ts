@@ -337,7 +337,7 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   // each channel's topic, and each member is told to read their workspaces again.
   'apps/api/src/modules/workspaces/deletion.ts#askToDelete': {
     publishes: 'publishWorkspaceClosed',
-    calledFrom: 'apps/api/src/ingress/http/workspaces.ts',
+    calledFrom: 'apps/api/src/modules/workspaces/deletion.ts',
   },
   // Taken back (D-242): it gives access back and takes none away; each member reads their workspaces again
   // on WORKSPACE_UPDATED, which no revocation rule covers.

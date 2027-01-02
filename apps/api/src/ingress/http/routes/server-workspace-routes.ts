@@ -5,10 +5,12 @@ import {
   writeAdministrationQuota,
 } from '../server-administration';
 import {
+  cancelAdministrationDeletion,
   handOverAdministrationWorkspace,
   makeAdministrationWorkspace,
   readAdministrationOwnerCandidates,
   readAdministrationWorkspace,
+  requestAdministrationDeletion,
   restoreAdministrationWorkspace,
   suspendAdministrationWorkspace,
   type ServerWorkspaceDependencies,
@@ -48,6 +50,16 @@ export const serverWorkspaceRoutes = (administration: ServerWorkspaceDependencie
     })
     .post('/api/server/workspaces/:workspaceId/restore', async ({ request, params, set }) => {
       await restoreAdministrationWorkspace(administration, request, params.workspaceId);
+      set.status = 204;
+      return '';
+    })
+    .post(
+      '/api/server/workspaces/:workspaceId/deletion',
+      async ({ request, params, body }) =>
+        await requestAdministrationDeletion(administration, request, params.workspaceId, body),
+    )
+    .delete('/api/server/workspaces/:workspaceId/deletion', async ({ request, params, set }) => {
+      await cancelAdministrationDeletion(administration, request, params.workspaceId);
       set.status = 204;
       return '';
     })

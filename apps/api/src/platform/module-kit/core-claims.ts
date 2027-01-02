@@ -79,6 +79,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/server/workspaces/:workspaceId/owner-candidates',
   '/api/server/workspaces/:workspaceId/suspend',
   '/api/server/workspaces/:workspaceId/restore',
+  '/api/server/workspaces/:workspaceId/deletion',
   '/api/server/workspaces/:workspaceId/quota',
   '/api/server/workspaces/:workspaceId/modules',
   '/api/server/outbox',

@@ -133,6 +133,8 @@ import {
   SetLocaleRequest,
   WorkspaceMember,
   WorkspaceMemberList,
+  DeleteWorkspaceRequest,
+  WorkspaceDeletion,
 } from './api';
 import { FindQuery, FindResponse } from './find';
 import { ChangeForbiddenWordsRequest, ForbiddenWords } from './forbidden-words';
@@ -788,6 +790,22 @@ export const ENDPOINTS = [
     id: 'restoreServerWorkspace',
     method: 'POST',
     path: '/api/server/workspaces/:workspaceId/restore',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  // Its deletion asked for from the console, and that request taken back (D-570).
+  read({
+    id: 'requestServerWorkspaceDeletion',
+    method: 'POST',
+    path: '/api/server/workspaces/:workspaceId/deletion',
+    auth: 'session',
+    body: DeleteWorkspaceRequest,
+    responses: { 200: WorkspaceDeletion },
+  }),
+  read({
+    id: 'cancelServerWorkspaceDeletion',
+    method: 'DELETE',
+    path: '/api/server/workspaces/:workspaceId/deletion',
     auth: 'session',
     responses: { 204: null },
   }),

@@ -6266,6 +6266,9 @@ export const tr = {
   'admin.audit.action.server.workspace_handed_over': 'Çalışma alanının sahipliği devredildi',
   'admin.audit.action.server.workspace_suspended': 'Çalışma alanı askıya alındı',
   'admin.audit.action.server.workspace_restored': 'Çalışma alanı yeniden açıldı',
+  'admin.audit.action.server.workspace_deletion_requested': 'Çalışma alanının silinmesi istendi',
+  'admin.audit.action.server.workspace_deletion_cancelled':
+    'Çalışma alanının silinmesi geri alındı',
   'admin.workspace.create': 'Çalışma alanı aç',
   'admin.workspace.create.title': 'Birisi için çalışma alanı açın',
   'admin.workspace.create.bodyMailed':

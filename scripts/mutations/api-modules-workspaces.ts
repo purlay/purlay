@@ -156,6 +156,23 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/sign-in-membership.integration.test.ts'],
   },
   {
+    id: 'console-deletion-undo-loses-suspension',
+    why: 'a suspended workspace is opened by deleting it and taking the deletion back (D-570)',
+    file: 'apps/api/src/modules/workspaces/deletion.ts',
+    find: '      deleted_at: null,\n      console_deletion_at: null,\n',
+    replace:
+      '      suspended_at: null,\n      suspension_reason: null,\n      deleted_at: null,\n      console_deletion_at: null,\n',
+    tests: ['apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts'],
+  },
+  {
+    id: 'console-deletion-without-standing-at-the-gate',
+    why: 'somebody who stopped being an administrator while their act waited still has a workspace erased (D-570)',
+    file: 'apps/api/src/modules/workspaces/deletion.ts',
+    find: '  await lockServerAdministrator(executor, admin);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-deletion-race.integration.test.ts'],
+  },
+  {
     id: 'console-handover-offers-whose-place-by-hand-ended',
     why: 'a member whose place by hand has ended is offered, and the server then always refuses them (D-567)',
     file: 'apps/api/src/modules/workspaces/provisioning/legacy-writers.ts',
@@ -194,6 +211,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     find: '    return account !== undefined && hasWayIn(account, server);\n',
     replace: '    return account !== undefined;\n',
     tests: ['apps/api/src/ingress/http/server-workspace-handover.integration.test.ts'],
+  },
+  {
+    id: 'console-undoes-an-owners-deletion',
+    why: 'the server’s administrator brings back a workspace its owner asked to have erased (D-570)',
+    file: 'apps/api/src/modules/workspaces/deletion.ts',
+    find: '  if (isAdministrator(authority) && !administrators) throw ownerAsked();\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts'],
   },
   {
     id: 'deep-work-membership-ignores-the-clock',
@@ -1097,14 +1122,6 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/invitations.integration.test.ts'],
   },
   {
-    id: 'invitation-letter-ends-in-utc',
-    why: 'the letter says its end in a zone nobody of the workspace keeps (#3044)',
-    file: 'apps/api/src/modules/workspaces/invitation-mail.ts',
-    find: '    timeZone: zoneOfDays(timeZone),\n',
-    replace: "    timeZone: 'UTC',\n",
-    tests: ['apps/api/src/modules/workspaces/invitation-mail.test.ts'],
-  },
-  {
     id: 'invitation-list-crosses-workspaces',
     why: 'an admin listing their links is shown every workspace’s, with who made each',
     file: 'apps/api/src/modules/workspaces/invitations.ts',
@@ -1584,7 +1601,7 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     id: 'suspended-workspace-deleted-by-its-owner',
     why: 'the owner of a suspended workspace has it erased from under the administrator (D-569)',
     file: 'apps/api/src/modules/workspaces/deletion.ts',
-    find: '  if (deletedAt === null) requireNotSuspended(context.workspaceId, suspension);\n',
+    find: '  if (deletedAt === null && !isAdministrator(authority))\n    requireNotSuspended(workspaceId, suspension);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/workspace-suspension-race.integration.test.ts'],
   },

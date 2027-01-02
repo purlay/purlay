@@ -472,6 +472,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/config.test.ts', BOOT_TESTS],
   },
   {
+    id: 'console-deletion-stale-flag',
+    why: 'an owner’s deletion passes for the administrator’s once an older release has written the date (D-570)',
+    file: 'apps/api/src/platform/workspace-standing.ts',
+    find: "coalesce(${column(alias, 'console_deletion_at')} = ${column(alias, 'deleted_at')}, false)",
+    replace: "${column(alias, 'console_deletion_at')} is not null",
+    tests: ['apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts'],
+  },
+  {
     id: 'consume-skips-schema-check',
     why: 'a payload that does not fit what the consumer expects reaches its handler, which reads fields that are not there (D-288)',
     file: 'apps/api/src/platform/outbox-drain.ts',
@@ -844,6 +852,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: '    inboxEntries.inc({ module, kind }, 0);\n',
     replace: '',
     tests: ['apps/api/src/platform/metrics.test.ts'],
+  },
+  {
+    id: 'invitation-letter-ends-in-utc',
+    why: 'the letter says its end in a zone nobody of the workspace keeps (#3044)',
+    file: 'apps/api/src/platform/letter.ts',
+    find: '    timeZone: zoneOfDays(timeZone),\n',
+    replace: "    timeZone: 'UTC',\n",
+    tests: ['apps/api/src/modules/workspaces/invitation-mail.test.ts'],
   },
   {
     id: 'invite-mail-allowance-unlocked',

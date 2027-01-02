@@ -47,6 +47,7 @@ export const ADMIN_WORKSPACE: ServerWorkspace = {
   createdAt: ADMIN_STAMP,
   deletedAt: null,
   purgedAt: null,
+  deletion: null,
   memberCount: 4,
   ownerCount: 1,
   owners: [

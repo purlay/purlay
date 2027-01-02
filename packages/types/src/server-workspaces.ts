@@ -27,6 +27,27 @@ export const ServerWorkspaceModule = Type.Object({
   running: Type.Boolean(),
 });
 export type ServerWorkspaceModule = Static<typeof ServerWorkspaceModule>;
+/** A deletion asked for and not yet carried out (D-242), as the console reads it (D-570). */
+export const ServerWorkspaceDeletion = Type.Object({
+  purgeAt: Timestamp,
+  /** The erasure has begun: nobody takes it back any more. */
+  started: Type.Boolean(),
+  /**
+   * Who asked. An owner's request is an owner's to take back, and they are not named. An administrator's names them, `null`
+   * once their account is gone, and any administrator takes it back.
+   */
+  by: Type.Union([
+    Type.Object({ kind: Type.Literal('owner') }),
+    Type.Object({
+      kind: Type.Literal('administrator'),
+      administrator: Type.Union([
+        Type.Object({ id: Uuid, displayName: Type.String() }),
+        Type.Null(),
+      ]),
+    }),
+  ]),
+});
+export type ServerWorkspaceDeletion = Static<typeof ServerWorkspaceDeletion>;
 export const ServerWorkspace = Type.Object({
   id: Uuid,
   name: Type.String(),
@@ -34,6 +55,8 @@ export const ServerWorkspace = Type.Object({
   createdAt: Timestamp,
   deletedAt: Type.Union([Timestamp, Type.Null()]),
   purgedAt: Type.Union([Timestamp, Type.Null()]),
+  /** `null` where none is asked for, and once the erasure is done. */
+  deletion: Type.Union([ServerWorkspaceDeletion, Type.Null()]),
   /** Closed to everybody in it since then, by whom (`null`: their account is gone) and why (D-569); `null` while it is open. */
   suspension: Type.Union([
     Type.Object({

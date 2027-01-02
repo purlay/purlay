@@ -1,5 +1,6 @@
 /** The console's doors to one workspace (D-567): guard first, then strict parsing. */
 import {
+  DeleteWorkspaceRequest,
   ServerWorkspaceCandidatesQuery,
   ServerWorkspaceCreateRequest,
   ServerWorkspaceOwnerRequest,
@@ -7,12 +8,18 @@ import {
   Uuid,
   type ServerWorkspace,
   type ServerWorkspaceCandidatePage,
+  type WorkspaceDeletion,
 } from '@purlay/types';
 import { readServerWorkspace } from '../../modules/administration/inventory';
 import {
   makeWorkspaceFor,
   type WorkspaceMaking,
 } from '../../modules/administration/workspace-creation';
+import {
+  deleteWorkspaceFor,
+  takeBackDeletionFor,
+  type AdministratorDeletionDependencies,
+} from '../../modules/administration/workspace-deletion';
 import {
   handOverWorkspace,
   workspaceOwnerCandidates,
@@ -29,7 +36,8 @@ import { queryOf, validated } from './validate';
 
 export type ServerWorkspaceDependencies = ModuleGrantDependencies &
   Omit<WorkspaceMaking, 'server'> &
-  SuspensionDependencies;
+  SuspensionDependencies &
+  AdministratorDeletionDependencies;
 
 /** `GET /api/server/workspaces/:workspaceId` — one workspace's page in the console. */
 export const readAdministrationWorkspace = async (
@@ -102,6 +110,40 @@ export const restoreAdministrationWorkspace = async (
 ): Promise<void> => {
   const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
   await restoreWorkspace(deps, admin, validated(Uuid, workspaceId));
+};
+
+/**
+ * `POST /api/server/workspaces/:workspaceId/deletion` — the administrator asks for it, typing its name (D-570). Each owner
+ * is written to once that is committed; a letter that cannot be sent undoes nothing.
+ */
+export const requestAdministrationDeletion = async (
+  deps: ServerWorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+  body: unknown,
+): Promise<WorkspaceDeletion> => {
+  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
+  const id = validated(Uuid, workspaceId);
+  const { confirm } = validated(DeleteWorkspaceRequest, body);
+  const { deletion, ownerIds, timeZone } = await deleteWorkspaceFor(deps, admin, id, confirm);
+  for (const ownerId of ownerIds)
+    await deps.auth.tellDecision(ownerId, {
+      to: 'owner-of-deleted',
+      workspace: deletion.workspace,
+      purgeAt: deletion.purgeAt,
+      timeZone,
+    });
+  return deletion;
+};
+
+/** `DELETE /api/server/workspaces/:workspaceId/deletion` — the administrator takes their own request back. */
+export const cancelAdministrationDeletion = async (
+  deps: ServerWorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<void> => {
+  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
+  await takeBackDeletionFor(deps, admin, validated(Uuid, workspaceId));
 };
 
 /** `POST /api/server/workspaces` — the administrator makes a workspace for somebody. */

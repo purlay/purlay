@@ -1,5 +1,7 @@
 # D-569. The server's administrator suspends a workspace with a reason, and lifts it — amends D-242, D-278, D-567, D-568
 
+*Amended by D-570: the administrator deletes a workspace too, a suspended one among them, and the purge empties the suspension.*
+
 **Decided (2027-01-02, #2518).** A server's administrator could suspend an account, and could do nothing about a workspace but wait for its owner. Closing one has to be whole at once for everybody in it, and has to leave everything there as it was, since it may be lifted tomorrow.
 
 **What changed.**

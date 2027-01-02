@@ -19,6 +19,7 @@ import { workspaceNotFound } from '../../platform/tenancy';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import type { EntitlementCatalogue } from '../entitlements/apply';
 import { administratorCandidates } from './administrator-candidate';
+import { DELETION_COLUMNS, deletionView, type DeletionRow } from './deletion-view';
 import { suspendedBy, suspensionView, type SuspensionRow } from './suspension-view';
 import type { ServerAdminSession } from '../auth/server-administrator';
 import { literalPattern } from '../../platform/like-pattern';
@@ -269,13 +270,11 @@ const grantsOf = async (
 };
 
 /** One row of the console's inventory, as the database answers it. */
-interface WorkspaceRow extends SuspensionRow {
+interface WorkspaceRow extends SuspensionRow, DeletionRow {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
   readonly created_at: Date;
-  readonly deleted_at: Date | null;
-  readonly purged_at: Date | null;
   readonly storage_quota_bytes: string;
   readonly used: string;
   readonly members: string;
@@ -314,6 +313,7 @@ const workspaceRows = async (
       'w.suspension_reason',
       'w.storage_quota_bytes',
     ])
+    .select(DELETION_COLUMNS)
     .select([
       used.as('used'),
       suspendedBy.as('suspended_by'),
@@ -401,6 +401,7 @@ const workspaceViews = async (
     createdAt: row.created_at.toISOString(),
     deletedAt: iso(row.deleted_at),
     purgedAt: iso(row.purged_at),
+    deletion: deletionView(row),
     suspension: suspensionView(row),
     memberCount: Number(row.members),
     ownerCount: Number(row.owners_count),

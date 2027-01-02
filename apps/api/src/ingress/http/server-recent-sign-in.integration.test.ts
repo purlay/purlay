@@ -361,6 +361,19 @@ const ACTS: readonly Act[] = [
     answers: 204,
   },
   {
+    route: 'POST /api/server/workspaces/:workspaceId/deletion',
+    asks: 'deleteWorkspace',
+    path: (s) => `/api/server/workspaces/${s.adriftId}/deletion`,
+    body: () => ({ confirm: 'Adrift' }),
+    answers: 200,
+  },
+  {
+    route: 'DELETE /api/server/workspaces/:workspaceId/deletion',
+    asks: { because: 'it takes back their own request, and the workspace is as it was' },
+    path: (s) => `/api/server/workspaces/${s.adriftId}/deletion`,
+    answers: 204,
+  },
+  {
     route: 'POST /api/server/workspaces/:workspaceId/restore',
     asks: suspending,
     path: (s) => `/api/server/workspaces/${s.adriftId}/restore`,
@@ -721,8 +734,8 @@ describe('integration: a recent sign-in for what the server’s administrator ch
       const on = await serverOf(act, server, WINDOW);
       const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status]).toEqual([act.route, act.answers]);
-      // A hand-over answers the workspace, not that the settings were taken.
-      if (act.answers === 200 && act.asks !== 'handOverWorkspace')
+      // A hand-over answers the workspace and a deletion its date, not that the settings were taken.
+      if (act.answers === 200 && act.asks !== 'handOverWorkspace' && act.asks !== 'deleteWorkspace')
         expect(await response.json()).toEqual({ ok: true });
     }
   });

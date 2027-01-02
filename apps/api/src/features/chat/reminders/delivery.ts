@@ -1,4 +1,5 @@
-import type { ChatDb } from '../schema';
+import { sql, type MessageReminders, type Selectable } from '@purlay/db';
+import type { ChatDb, ChatTx } from '../schema';
 import { requireMessageById } from '../channels/guard';
 import type { Clock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
@@ -14,6 +15,39 @@ import { atomicallyOn } from '../../../platform/transactions';
 import { enqueuePush } from '../../../modules/push/notices';
 import type { PushSender } from '../../../modules/push/sender';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
+import { inWorkspaceThat, openWorkspace } from '../../../platform/workspace-standing';
+import { throughGate } from '../../../modules/auth/person-locks';
+
+type Reminder = Selectable<MessageReminders>;
+
+/**
+ * The reminder as it was listed, taken for telling: behind its workspace's gate, and asked of it again, since a suspension may
+ * have come meanwhile (D-569).
+ */
+const claimReminder = async (
+  transaction: ChatTx,
+  listed: Reminder,
+): Promise<Reminder | undefined> =>
+  await throughGate(
+    transaction,
+    listed.workspace_id,
+    async (gate) =>
+      await transaction
+        .selectFrom('message_reminders')
+        .selectAll()
+        .where('id', '=', listed.id)
+        .where('remind_at', '=', listed.remind_at)
+        .where(
+          'source_session_id',
+          listed.source_session_id === null ? 'is' : '=',
+          listed.source_session_id,
+        )
+        .where(inWorkspaceThat(sql`${listed.workspace_id}`, openWorkspace('workspaces')))
+        .where(gate)
+        .forUpdate()
+        .skipLocked()
+        .executeTakeFirst(),
+  );
 
 /**
  * A reminder is personal attention to an existing message, not a second unread message. One pass delivers all that is due, each in a
@@ -45,32 +79,22 @@ export const deliverReminders = async ({
         .selectFrom('message_reminders')
         .selectAll()
         .where('remind_at', '<=', clock.now())
+        // One of a suspended workspace waits: told then, it would be deleted with nobody to read it (D-569).
+        .where(
+          inWorkspaceThat(sql.ref('message_reminders.workspace_id'), openWorkspace('workspaces')),
+        )
         .orderBy('remind_at')
         .orderBy('id')
         .limit(1);
       if (skipped.size > 0) candidates = candidates.where('id', 'not in', [...skipped]);
       const candidate = await candidates.executeTakeFirst();
       if (candidate === undefined) return undefined;
-      const claim = async (): Promise<typeof candidate | undefined> =>
-        await tx
-          .selectFrom('message_reminders')
-          .selectAll()
-          .where('id', '=', candidate.id)
-          .where('remind_at', '=', candidate.remind_at)
-          .where(
-            'source_session_id',
-            candidate.source_session_id === null ? 'is' : '=',
-            candidate.source_session_id,
-          )
-          .forUpdate()
-          .skipLocked()
-          .executeTakeFirst();
       try {
         return await withinDeferredSource(
           { database: tx, clock, ...(sessionLifetime === undefined ? {} : { sessionLifetime }) },
           { userId: candidate.user_id, sessionId: candidate.source_session_id },
           async () => {
-            const row = await claim();
+            const row = await claimReminder(tx, candidate);
             if (row === undefined) return { skipped: candidate.id };
             let visible = true;
             try {
@@ -137,7 +161,7 @@ export const deliverReminders = async ({
         );
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
-        const row = await claim();
+        const row = await claimReminder(tx, candidate);
         if (row === undefined) return { skipped: candidate.id };
         await tx.deleteFrom('message_reminders').where('id', '=', row.id).execute();
         return { row, visible: false };

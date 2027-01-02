@@ -4645,6 +4645,7 @@ export const tr = {
   'scheduled.reason.channel': 'kanal artık yok ya da göremiyorsunuz',
   'scheduled.reason.member': 'artık kanalda değilsiniz',
   'scheduled.reason.word': 'bu çalışma alanında izin verilmeyen bir sözcük içeriyor',
+  'scheduled.reason.suspended': 'zamanı, çalışma alanı askıdayken geçti',
   'scheduled.reason.admins': 'bu kanala artık yalnızca yöneticiler yazabiliyor',
   'scheduled.reason.blocked': 'bu kişiyi engellediniz',
   'scheduled.reason.closed': 'bu konuşma kullanılamıyor',

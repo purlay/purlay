@@ -6,6 +6,7 @@ import {
   DROP_HOOK_MS,
   type ClonedDatabase,
   type DatabasePool,
+  type Executor,
 } from '@purlay/db';
 import {
   messageId,
@@ -22,6 +23,10 @@ import type { NotificationSink } from '../../../platform/ports/notification-sink
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { aMemoryStore } from '../../../testing/storage';
+import { aUserRow } from '../../../testing/users';
+import { countStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
+import { KEPT_AFTER_LIFT_DAYS } from '../../../platform/workspace-standing';
 import { aRoom, type Room, type RoomOptions } from '../../../testing/rooms';
 import { forgetWhatChatKeeps } from '../channels/user-hooks';
 import { eraseContent } from '../messages/content-erasure';
@@ -420,5 +425,88 @@ describe('integration: at once', () => {
       ),
     );
     expect(people[0]?.receipt).toEqual(people[1]?.receipt);
+  });
+});
+
+describe('integration: the reports of a suspended workspace (D-569)', () => {
+  test('a report of a suspended workspace is mailed to the server’s administrator alone, and to its own people after the lift', async () => {
+    const { db, room, id, say, report } = await aWorld(['olivia', 'alice', 'bob'], {});
+    await db.deleteFrom('content_reports').execute();
+    await db.deleteFrom('report_letters').execute();
+    await db.updateTable('users').set({ email_verified: false, is_server_admin: false }).execute();
+    const admin = await aUserRow(db, 'server-admin');
+    await report('bob', await say('alice', 'an awful thing'));
+    await db
+      .updateTable('users')
+      .set({ email_verified: true })
+      .where('id', 'in', [id('olivia'), admin.userId])
+      .execute();
+    await markSuspended(db, room.workspaceId, NOW);
+    const letters: MailMessage[] = [];
+    const run = async (database: Executor = db): Promise<unknown> =>
+      await mailReports({
+        database,
+        clock,
+        log: NO_LOG,
+        appUrl: 'https://purlay.test',
+        send: (letter) => {
+          letters.push(letter);
+          return Promise.resolve();
+        },
+      });
+    // Its owner is not looked at further: the one statement that chooses the people is all that is asked.
+    const counted = countStatements(db);
+    expect(await run(counted.db)).toEqual({ mailed: 0, failed: 0 });
+    expect(counted.count()).toBe(1);
+
+    await db
+      .updateTable('users')
+      .set({ is_server_admin: true })
+      .where('id', '=', admin.userId)
+      .execute();
+    expect(await run()).toEqual({ mailed: 1, failed: 0 });
+    expect(letters.map((letter) => letter.to)).toEqual([admin.email]);
+
+    // An owner who has something to read elsewhere is written about that, and not about the closed one.
+    const other = await aWorld(['carol', 'dan']);
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: other.room.workspaceId, user_id: id('olivia'), role: 'admin' })
+      .execute();
+    for (const [workspaceId, name] of [
+      [room.workspaceId, 'Closed house'],
+      [other.room.workspaceId, 'Open house'],
+    ] as const) {
+      await db.updateTable('workspaces').set({ name }).where('id', '=', workspaceId).execute();
+    }
+    await other.report('dan', await other.say('carol', 'another'));
+    await db.updateTable('users').set({ is_server_admin: false }).execute();
+    await db.deleteFrom('report_letters').execute();
+    expect(await run()).toEqual({ mailed: 1, failed: 0 });
+    expect(letters[1]?.to).toContain('olivia');
+    expect(letters[1]?.text).toContain('Open house');
+    expect(letters[1]?.text).not.toContain('Closed house');
+
+    await markLifted(db, room.workspaceId, NOW);
+    await db.deleteFrom('report_letters').execute();
+    expect(await run()).toEqual({ mailed: 1, failed: 0 });
+    expect(letters[2]?.text).toContain('Closed house');
+    await db.updateTable('users').set({ is_server_admin: false }).execute();
+  });
+
+  test('no report of a suspended workspace is deleted by age, nor for a week after the lift, while another’s go', async () => {
+    const closed = await aWorld(['olivia', 'alice', 'bob']);
+    const open = await aWorld(['olivia', 'alice', 'bob']);
+    await cloned.db.deleteFrom('content_reports').execute();
+    const kept = await closed.report('bob', await closed.say('alice', 'one'));
+    await open.report('bob', await open.say('alice', 'two'));
+    await markSuspended(cloned.db, closed.room.workspaceId, NOW);
+    const old = REPORT_OPEN_DAYS * DAY_MS + 1;
+    expect(await sweepReports(cloned.db, after(old))).toEqual({ removed: 1 });
+    await markLifted(cloned.db, closed.room.workspaceId, after(old).now());
+    const week = KEPT_AFTER_LIFT_DAYS * DAY_MS;
+    expect(await sweepReports(cloned.db, after(old + week - 1))).toEqual({ removed: 0 });
+    expect(await rowOf(kept)).toBeDefined();
+    expect(await sweepReports(cloned.db, after(old + week))).toEqual({ removed: 1 });
   });
 });

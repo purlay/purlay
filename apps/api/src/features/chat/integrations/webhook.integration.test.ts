@@ -19,6 +19,7 @@ import { credentialCipher } from '../../../platform/crypto';
 import { AppError } from '../../../platform/errors';
 import { channelTopic, type EventBus } from '../../../platform/events';
 import { aRecordingLogger } from '../../../testing/doubles';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import { aRoom, counters, notificationsOf, type Room } from '../../../testing/rooms';
 import { createFeed, regenerateSecret } from './feeds';
 import { receiveDelivery, type Delivery, type WebhookDependencies } from './webhook';
@@ -501,6 +502,19 @@ describe('integration: a delivery to a feed', () => {
       expect(
         world.lines.some((line) => line['level'] === 'error' && line['feedId'] === world.feedId),
       ).toBe(true);
+    });
+  });
+});
+
+describe('integration: the GitHub feeds of a suspended workspace (D-569)', () => {
+  test('a suspended workspace’s feeds are not there, as of a deleted one, and hear again once it is lifted', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await markSuspended(db, world.room.workspaceId, NOW);
+      expect(await world.deliver(push())).toBe('GITHUB_FEED_NOT_FOUND');
+      expect(await eventsIn(db, world.room.channelId)).toBe(0);
+      await markLifted(db, world.room.workspaceId, NOW);
+      expect(await world.deliver(push())).toBe('posted');
     });
   });
 });

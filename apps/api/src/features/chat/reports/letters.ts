@@ -15,7 +15,11 @@ import type { Logger } from '../../../platform/logging';
 import type { MailMessage, SendMail } from '../../../platform/mail';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ChatDb, ChatTx } from '../schema';
-import { existingWorkspace } from '../../../platform/workspace-standing';
+import {
+  existingWorkspace,
+  inWorkspaceThat,
+  openWorkspace,
+} from '../../../platform/workspace-standing';
 
 export interface ReportMailDependencies {
   readonly database: ChatDb;
@@ -128,15 +132,19 @@ const waitingFor = async (transaction: ChatTx, now: Date, userId: string): Promi
             .where('users.id', '=', userId)
             .where('users.is_server_admin', '=', true),
         ),
-        eb.exists(
-          eb
-            .selectFrom('workspace_members')
-            .select('workspace_members.user_id')
-            .whereRef('workspace_members.workspace_id', '=', 'content_reports.workspace_id')
-            .where('workspace_members.user_id', '=', userId)
-            .where('workspace_members.access_kind', '=', 'member')
-            .where('workspace_members.role', 'in', ['owner', 'admin']),
-        ),
+        // The workspace's own people are not written about what they cannot open (D-569).
+        eb.and([
+          openWorkspace('workspaces'),
+          eb.exists(
+            eb
+              .selectFrom('workspace_members')
+              .select('workspace_members.user_id')
+              .whereRef('workspace_members.workspace_id', '=', 'content_reports.workspace_id')
+              .where('workspace_members.user_id', '=', userId)
+              .where('workspace_members.access_kind', '=', 'member')
+              .where('workspace_members.role', 'in', ['owner', 'admin']),
+          ),
+        ]),
       ]),
     )
     .groupBy(['workspaces.id', 'workspaces.name'])
@@ -234,6 +242,7 @@ export const mailReports = async ({
             select 1 from workspace_members as member
             where member.workspace_id = report.workspace_id and member.user_id = person.id
               and member.access_kind = 'member' and member.role in ('owner', 'admin')
+              and ${inWorkspaceThat(sql`member.workspace_id`, openWorkspace('workspaces'))}
           ))
       )
     order by person.id

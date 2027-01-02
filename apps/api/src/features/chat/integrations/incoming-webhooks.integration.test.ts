@@ -36,6 +36,8 @@ afterAll(async () => {
   await closeIntegrationDatabase();
 });
 
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
+
 const NOW = new Date('2026-11-01T12:00:00.000Z');
 const clock = fixedClock(NOW);
 
@@ -479,6 +481,20 @@ describe('integration: a post through an incoming webhook', () => {
         .where('id', '=', world.webhookId)
         .execute();
       expect(await world.post('x')).toContain('a name the contract cannot say');
+    });
+  });
+});
+
+describe('integration: the incoming webhooks of a suspended workspace (D-569)', () => {
+  test('a hook of a suspended workspace is not found, as of a deleted one, and posts again once it is lifted', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await markSuspended(db, world.room.workspaceId, NOW);
+      expect(await world.post('x')).toBe('INCOMING_WEBHOOK_NOT_FOUND');
+      expect(await messagesIn(db, world.room.channelId)).toBe(0);
+      expect(world.charged).toEqual([]);
+      await markLifted(db, world.room.workspaceId, NOW);
+      expect(await world.post('back')).toMatch(/^[0-9a-f-]{36}$/);
     });
   });
 });

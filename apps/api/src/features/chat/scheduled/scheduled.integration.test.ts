@@ -25,7 +25,10 @@ import { discardUpload, storeUpload } from '../../../modules/attachments/uploads
 import { sweepOrphans } from '../../../modules/jobs/jobs';
 import { sendMessage } from '../messages/messages';
 import { cancelScheduledMessage, scheduleMessage, scheduledMessages } from './scheduled';
-import { deliverScheduled } from './delivery';
+import { deliverScheduled, sendScheduledNow } from './delivery';
+import { aSession } from '../../../testing/signed-in';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 
 /** Which draft holds a file, from chat's own table (D-250), or null when none does. */
 const reservationOf = async (db: Executor, fileId: string): Promise<string | null> =>
@@ -575,5 +578,154 @@ describe('integration: durable scheduled messages', () => {
         ),
       ),
     ).toMatchObject({ body: { code: 'MESSAGE_NOT_FOUND' } });
+  });
+});
+
+describe('integration: the scheduled messages of a suspended workspace (D-569)', () => {
+  const daysOn = (days: number): Date => new Date(due.now().getTime() + days * 86_400_000);
+  const rowsOf = async (
+    db: Executor,
+    workspaceId: string,
+  ): Promise<readonly { state: string; failure_code: string | null; updated_at: Date }[]> =>
+    await db
+      .selectFrom('scheduled_messages')
+      .select(['state', 'failure_code', 'updated_at'])
+      .where('workspace_id', '=', workspaceId)
+      .orderBy('content')
+      .execute();
+  /** The words of the messages in the room. */
+  const saidIn = async (db: Executor, room: Room): Promise<readonly string[]> =>
+    (
+      await db
+        .selectFrom('messages')
+        .select('content')
+        .where('channel_id', '=', room.channelId)
+        .execute()
+    )
+      .map((message) => message.content)
+      .sort();
+  /** A message of alice's that failed before anything closed. */
+  const aFailedOne = async ({
+    db,
+    room,
+    alice,
+  }: Awaited<ReturnType<typeof setup>>): Promise<void> => {
+    await db
+      .insertInto('scheduled_messages')
+      .values({
+        id: messageId(now),
+        user_id: alice.userId,
+        workspace_id: room.workspaceId,
+        channel_id: room.channelId,
+        content: 'Earlier',
+        send_at: now,
+        state: 'failed',
+        failure_code: 'CHANNEL_NOT_FOUND',
+        updated_at: now,
+      })
+      .execute();
+  };
+  const ended = async (db: Executor, userId: string): Promise<string> => {
+    const { sessionId } = await aSession(db, clock, userId);
+    await db.updateTable('sessions').set({ revoked_at: now }).where('id', '=', sessionId).execute();
+    return sessionId;
+  };
+
+  test('a message of a suspended workspace waits untouched however long, a failed one is kept, and another’s is sent', async () => {
+    const closed = await setup();
+    const open = await setup();
+    await closed.put();
+    await aFailedOne(closed);
+    await open.put();
+    const before = await rowsOf(closed.db, closed.room.workspaceId);
+    await markSuspended(closed.db, closed.room.workspaceId, now);
+
+    await deliverScheduled({ ...closed.dependencies, clock: fixedClock(daysOn(31)) });
+    expect(await rowsOf(closed.db, closed.room.workspaceId)).toEqual(before);
+    expect((await rowsOf(open.db, open.room.workspaceId)).map((row) => row.state)).toEqual([
+      'sent',
+    ]);
+    expect(await saidIn(open.db, open.room)).toEqual(['Tomorrow']);
+
+    // Lifted: the failed one is kept for a week more, and what has just failed for its thirty days.
+    await markLifted(closed.db, closed.room.workspaceId, daysOn(31));
+    await deliverScheduled({ ...closed.dependencies, clock: fixedClock(daysOn(32)) });
+    expect((await rowsOf(closed.db, closed.room.workspaceId)).map((row) => row.state)).toEqual([
+      'failed',
+      'failed',
+    ]);
+    await deliverScheduled({ ...closed.dependencies, clock: fixedClock(daysOn(39)) });
+    expect(
+      (await rowsOf(closed.db, closed.room.workspaceId)).map((row) => row.failure_code),
+    ).toEqual(['WORKSPACE_SUSPENDED']);
+  });
+
+  test('a scheduled message whose time passed during a suspension is not sent at the lift, and its author may send it', async () => {
+    const { db, room, alice, id, put, dependencies } = await setup();
+    await put('Bayram kutlu olsun');
+    await markSuspended(db, room.workspaceId, now);
+    const liftedAt = daysOn(1);
+    await markLifted(db, room.workspaceId, liftedAt);
+    const later = fixedClock(new Date(liftedAt.getTime() + 60_000));
+    // One whose time is that of the lift, or after it, is sent as any other.
+    await db
+      .insertInto('scheduled_messages')
+      .values({
+        id: messageId(now),
+        user_id: alice.userId,
+        workspace_id: room.workspaceId,
+        channel_id: room.channelId,
+        content: 'After the lift',
+        send_at: liftedAt,
+      })
+      .execute();
+
+    await deliverScheduled({ ...dependencies, clock: later });
+    expect(await saidIn(db, room)).toEqual(['After the lift']);
+    expect(
+      await db
+        .selectFrom('scheduled_messages')
+        .select(['state', 'failure_code'])
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ state: 'failed', failure_code: 'WORKSPACE_SUSPENDED' });
+
+    const { sessionId } = await aSession(db, later, alice.userId);
+    await sendScheduledNow(
+      { ...dependencies, clock: later },
+      { userId: alice.userId, sessionId },
+      room.channelId,
+      id,
+    );
+    expect(await saidIn(db, room)).toEqual(['After the lift', 'Bayram kutlu olsun']);
+  });
+
+  test('a suspension between the listing and the sending leaves each message waiting, unmarked', async () => {
+    const { db, room, alice, put, dependencies } = await setup();
+    await put();
+    // Its session has ended: refused before the row is claimed, and still not written on.
+    await db
+      .insertInto('scheduled_messages')
+      .values({
+        id: messageId(now),
+        user_id: alice.userId,
+        workspace_id: room.workspaceId,
+        channel_id: room.channelId,
+        content: 'Signed out',
+        send_at: due.now(),
+        source_session_id: await ended(db, alice.userId),
+      })
+      .execute();
+    const before = await rowsOf(db, room.workspaceId);
+    let closed = false;
+    const database = watchStatements(db, async (statement) => {
+      if (closed || !statement.includes('row_number() over')) return;
+      closed = true;
+      await markSuspended(db, room.workspaceId, now);
+    });
+    await deliverScheduled({ ...dependencies, database });
+    expect(closed).toBe(true);
+    expect(await rowsOf(db, room.workspaceId)).toEqual(before);
+    expect(await saidIn(db, room)).toEqual([]);
   });
 });

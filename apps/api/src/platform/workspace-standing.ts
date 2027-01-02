@@ -42,6 +42,20 @@ export const retainableWorkspace = (now: Date, alias?: string): RawBuilder<boole
   sql<boolean>`(${openWorkspace(alias)} and (${column(alias, 'suspension_lifted_at')} is null
     or ${column(alias, 'suspension_lifted_at')} <= ${new Date(now.getTime() - KEPT_AFTER_LIFT_DAYS * DAY_MS)}))`;
 
+/** Whether a suspension of it was lifted after `since`: what fell due before then fell due while nobody could see it. */
+export const liftedAfter = (since: RawBuilder<unknown>, alias?: string): RawBuilder<boolean> =>
+  sql<boolean>`coalesce(${column(alias, 'suspension_lifted_at')} > ${since}, false)`;
+
+/**
+ * One of the questions above, asked of the workspace a row belongs to: `workspaceId` is the row's column, or the id. The
+ * question names the table `workspaces`.
+ */
+export const inWorkspaceThat = (
+  workspaceId: RawBuilder<unknown>,
+  standing: RawBuilder<boolean>,
+): RawBuilder<boolean> =>
+  sql<boolean>`exists (select 1 from workspaces where workspaces.id = ${workspaceId} and ${standing})`;
+
 /** What a statement selects beside a membership, for a refusal that says why: both are there or neither is. */
 export const SUSPENSION_COLUMNS = [
   'workspaces.suspended_at',

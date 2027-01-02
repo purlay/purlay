@@ -21,6 +21,12 @@ import type { PushCapture } from '../../../modules/push/notices';
 import { throughGate } from '../../../modules/auth/person-locks';
 import { atomicallyAs } from '../../../modules/auth/sessions';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
+import {
+  inWorkspaceThat,
+  liftedAfter,
+  openWorkspace,
+  retainableWorkspace,
+} from '../../../platform/workspace-standing';
 
 interface Dependencies {
   readonly database: ChatDb;
@@ -118,7 +124,8 @@ const announce = async (
 
 /**
  * Records why a row could not be sent, in a new transaction. The person may have edited or cancelled after the failed
- * one released its lock, so only the revision that was tried is marked, and never a row that went meanwhile.
+ * one released its lock, so only the revision that was tried is marked, and never a row that went meanwhile. Nothing is written
+ * on one in a suspended workspace: it waits as it is (D-569).
  */
 const markFailed = async (dependencies: Dependencies, refused: RefusedDelivery): Promise<void> => {
   await dependencies.database
@@ -131,6 +138,7 @@ const markFailed = async (dependencies: Dependencies, refused: RefusedDelivery):
     .where('id', '=', refused.id)
     .where('revision', '=', refused.revision)
     .where('state', '<>', 'sent')
+    .where(inWorkspaceThat(sql.ref('scheduled_messages.workspace_id'), openWorkspace('workspaces')))
     .execute();
 };
 
@@ -145,7 +153,8 @@ type DueMessage = Pick<
 /**
  * The next messages that are due, the workspaces taking turns: each one's first, then each one's second. By time alone a
  * workspace where thousands chose nine in the morning would keep every other one's waiting behind them. Without those the
- * pass has set aside, or a hundred of them would be all it ever reads.
+ * pass has set aside, or a hundred of them would be all it ever reads. One in a suspended workspace is not read: it waits,
+ * untouched, for the lift (D-569).
  */
 const nextDue = async (
   database: ChatDb,
@@ -164,6 +173,9 @@ const nextDue = async (
         )
         .where('state', '=', 'pending')
         .where('send_at', '<=', clock.now())
+        .where(
+          inWorkspaceThat(sql.ref('scheduled_messages.workspace_id'), openWorkspace('workspaces')),
+        )
         .where(sql<boolean>`id <> all(${setAside}::uuid[])`)
         .as('due'),
     )
@@ -174,11 +186,25 @@ const nextDue = async (
     .limit(DUE_BATCH)
     .execute();
 
+/**
+ * Fails one whose time passed while its workspace was suspended, now that it is lifted: its words may be for a day long gone,
+ * and what is sent cannot be taken back. Its author has *Send now* (D-569). No refusal is thrown: the reason and the time the
+ * error carries are gone with the lift, and nothing of the send has to be rolled back.
+ */
+const failMissed = async (transaction: ChatTx, clock: Clock, id: string): Promise<'missed'> => {
+  await transaction
+    .updateTable('scheduled_messages')
+    .set({ state: 'failed', failure_code: 'WORKSPACE_SUSPENDED', updated_at: clock.now() })
+    .where('id', '=', id)
+    .execute();
+  return 'missed';
+};
+
 /** Sends one due message in a transaction of its own, or answers `undefined` for one that is no longer this pass's to send. */
 const deliverDue = async (
   dependencies: Dependencies,
   due: DueMessage,
-): Promise<Delivered | undefined> =>
+): Promise<Delivered | 'missed' | undefined> =>
   await atomicallyOn(dependencies.database)(async (transaction) => {
     try {
       return await withinDeferredSource(
@@ -193,6 +219,14 @@ const deliverDue = async (
               await transaction
                 .selectFrom('scheduled_messages')
                 .selectAll()
+                .select(
+                  inWorkspaceThat(
+                    sql`${due.workspace_id}`,
+                    liftedAfter(sql.ref('scheduled_messages.send_at'), 'workspaces'),
+                  ).as('missed'),
+                )
+                // Asked again with the claim, behind the gate: a suspension may have come since the listing.
+                .where(inWorkspaceThat(sql`${due.workspace_id}`, openWorkspace('workspaces')))
                 .where('id', '=', due.id)
                 .where('revision', '=', due.revision)
                 .where('state', '=', 'pending')
@@ -207,6 +241,7 @@ const deliverDue = async (
                 .executeTakeFirst(),
           );
           if (row === undefined) return undefined;
+          if (row.missed) return await failMissed(transaction, dependencies.clock, row.id);
           return await deliverRow(
             transaction,
             dependencies.clock,
@@ -241,6 +276,7 @@ const settleDue = async (
   try {
     const delivered = await deliverDue(dependencies, due);
     if (delivered === undefined) return 'left';
+    if (delivered === 'missed') return 'refused';
     await announce(dependencies, delivered);
     return 'sent';
   } catch (error) {
@@ -303,6 +339,13 @@ export const deliverScheduled = async (dependencies: Dependencies): Promise<numb
     .deleteFrom('scheduled_messages')
     .where('state', '<>', 'pending')
     .where('updated_at', '<', new Date(clock.now().getTime() - 30 * DAY_MS))
+    // Kept while its workspace is suspended, and for a week after: nobody could have sent it (D-569).
+    .where(
+      inWorkspaceThat(
+        sql.ref('scheduled_messages.workspace_id'),
+        retainableWorkspace(clock.now(), 'workspaces'),
+      ),
+    )
     .execute();
   return delivered;
 };

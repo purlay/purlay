@@ -249,6 +249,7 @@ describe('the list', () => {
     ['ATTACHMENT_NOT_FOUND', 'a file is no longer available'],
     ['FORBIDDEN', 'you no longer have access'],
     ['FORBIDDEN_WORD', 'it holds a word this workspace does not allow'],
+    ['WORKSPACE_SUSPENDED', 'its time passed while the workspace was suspended'],
     ['SOMETHING_NEW', 'it could not be delivered'],
     [null, 'it could not be delivered'],
   ])('a failed one says why (%s)', async (code, reason) => {

@@ -14,6 +14,7 @@ import type { Clock } from '../../../platform/clock';
 import { atomicallyOn } from '../../../platform/transactions';
 import { holdOpen } from '../../../testing/gates';
 import { movable } from '../../../testing/push-world';
+import { markSuspended } from '../../../testing/suspension-world';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { setNotificationLevel } from '../channels/notification-level';
 import { reviseMessage } from '../messages/edit';
@@ -318,5 +319,26 @@ describe('integration: scheduling a repeat with an original urgent notice', () =
     expect(await earlier).toBe(1);
     expect(attempts).toHaveLength(2);
     expect(new Set(attempts).size).toBe(1);
+  });
+});
+
+describe('integration: the urgent repeats of a suspended workspace (D-569)', () => {
+  test('an urgent message of a suspended workspace is not repeated, another workspace’s is', async () => {
+    const db = cloned.db;
+    await db.deleteFrom('urgent_message_repeats').execute();
+    const clock = movable(NOW);
+    const closed = await aRoom(db, ['alice', 'bob'], { type: 'direct_message' });
+    const open = await aRoom(db, ['alice', 'bob'], { type: 'direct_message' });
+    for (const room of [closed, open])
+      await write(room, clock, { id: messageId(NOW), content: 'look', priority: 'urgent' });
+    const work: PushWork[] = [];
+    const push = testingPush((_tx, _now, jobs) => {
+      work.push(...jobs);
+      return Promise.resolve();
+    });
+    await markSuspended(db, closed.workspaceId, NOW);
+    clock.to(at(7));
+    expect(await deliverUrgentRepeats({ database: db, clock, push })).toBe(1);
+    expect(work.map((job) => job.workspaceId)).toEqual([open.workspaceId]);
   });
 });

@@ -2,6 +2,7 @@
 import { sql, type RawBuilder } from '@purlay/db';
 import type { ChatDb, ChatTx } from '../schema';
 import { atomicallyOn } from '../../../platform/transactions';
+import { inWorkspaceThat, openWorkspace } from '../../../platform/workspace-standing';
 
 const GUEST_BATCH = 100;
 const CHILD_BATCH = 100;
@@ -140,6 +141,8 @@ const cleanOne = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
+    // Suspended since the listing: nothing of theirs is deleted while nobody can extend them (D-569).
+    .where(openWorkspace())
     .forNoKeyUpdate()
     .skipLocked()
     .executeTakeFirst();
@@ -251,6 +254,7 @@ export const sweepExpiredGuests = async ({
     .where('access_kind', '=', 'guest')
     .where('guest_expires_at', '<=', sql<Date>`statement_timestamp()`)
     .where(pendingAttention())
+    .where(inWorkspaceThat(sql.ref('workspace_members.workspace_id'), openWorkspace('workspaces')))
     .orderBy('guest_expires_at')
     .orderBy('workspace_id')
     .orderBy('user_id')

@@ -11,7 +11,16 @@
  * workspace's setting reaching another's.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Transaction } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  withRollback,
+  type Transaction,
+} from '@purlay/db';
+import { KEPT_AFTER_LIFT_DAYS } from '../../../platform/workspace-standing';
+import { atomicallyOn } from '../../../platform/transactions';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import { messageId } from '@purlay/types';
 import { DAY_MS, fixedClock } from '../../../platform/clock';
 import { aRecordingLogger } from '../../../testing/doubles';
@@ -708,4 +717,60 @@ describe('integration: a channel that keeps its history longer (D-225)', () => {
       expect(await present(db, [kept, gone])).toEqual([kept]);
     });
   });
+});
+
+describe('integration: the retention purge of a suspended workspace (D-569)', () => {
+  const daysBeforeNow = (days: number): Date => new Date(NOW.getTime() - days * DAY_MS);
+  const old = ago(DAY_MS);
+
+  test('a suspended workspace loses nothing, nor for a week after the lift, while another’s old history goes', async () => {
+    await withRollback(async (db) => {
+      const closed = await aRoom(db, ['alice', 'bob']);
+      const open = await aRoom(db, ['alice', 'bob']);
+      for (const room of [closed, open]) await keep(db, room, WINDOW_DAYS);
+      const kept = await post(db, closed, 'alice', old, 'kapalı');
+      const gone = await post(db, open, 'alice', old, 'açık');
+      await markSuspended(db, closed.workspaceId, daysBeforeNow(35));
+
+      await purgeRetention(deps(db));
+      expect(await present(db, [kept, gone])).toEqual([kept]);
+
+      await markLifted(db, closed.workspaceId, daysBeforeNow(KEPT_AFTER_LIFT_DAYS - 1));
+      await purgeRetention(deps(db));
+      expect(await present(db, [kept])).toEqual([kept]);
+
+      await markLifted(db, closed.workspaceId, daysBeforeNow(KEPT_AFTER_LIFT_DAYS));
+      await purgeRetention(deps(db));
+      expect(await present(db, [kept])).toEqual([]);
+    });
+  });
+
+  test('a suspension that comes while a night’s purge goes on ends it at the next batch, and the trail says what had gone', async () => {
+    const clone = await cloneIntegrationDatabase();
+    try {
+      const db = clone.db as unknown as Transaction;
+      const room = await aRoom(db, ['alice', 'bob']);
+      await keep(db, room, WINDOW_DAYS);
+      const [root, reply, alone] = await atomicallyOn(clone.db)(async (tx) => {
+        const first = await post(tx, room, 'alice', old, 'root');
+        return [
+          first,
+          await post(tx, room, 'bob', old, 'reply', first),
+          await post(tx, room, 'alice', old, 'alone'),
+        ] as const;
+      });
+      let closed = false;
+      const watched = watchStatements(clone.db, async (statement) => {
+        if (closed || !statement.startsWith('delete from "messages"')) return;
+        closed = true;
+        await markSuspended(clone.db, room.workspaceId, NOW);
+      });
+      await purgeRetention({ ...deps(db), database: watched });
+      expect(closed).toBe(true);
+      expect(await present(db, [root, reply, alone])).toEqual([root, alone].sort());
+      expect(await trail(db, room.workspaceId)).toMatchObject([{ metadata: { messages: '1' } }]);
+    } finally {
+      await clone.drop();
+    }
+  }, 60_000);
 });

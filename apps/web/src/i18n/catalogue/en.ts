@@ -4758,6 +4758,7 @@ export const en = {
   'scheduled.reason.channel': 'the channel is gone or you can no longer see it',
   'scheduled.reason.member': 'you are no longer in the channel',
   'scheduled.reason.word': 'it holds a word this workspace does not allow',
+  'scheduled.reason.suspended': 'its time passed while the workspace was suspended',
   'scheduled.reason.admins': 'only admins can post in this channel now',
   'scheduled.reason.blocked': 'you blocked this person',
   'scheduled.reason.closed': 'this conversation is not available',

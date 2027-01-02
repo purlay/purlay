@@ -16,6 +16,9 @@ import { aRoom, type Room } from '../../../testing/rooms';
 import { sendMessage } from '../messages/messages';
 import { cancelReminder, reminderList, setReminder } from './reminders';
 import { deliverReminders } from './delivery';
+import { aSession } from '../../../testing/signed-in';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 
 const clock = fixedClock(new Date('2026-10-28T12:00:00Z'));
 const due = fixedClock(new Date('2026-10-28T13:00:00Z'));
@@ -306,5 +309,69 @@ describe('integration: private durable reminders', () => {
         ),
       ),
     ).toMatchObject({ body: { code: 'MESSAGE_NOT_FOUND' } });
+  });
+});
+
+describe('integration: the message reminders of a suspended workspace (D-569)', () => {
+  const remindersOf = async (user: string): Promise<number> =>
+    (
+      await cloned.db
+        .selectFrom('message_reminders')
+        .select('id')
+        .where('user_id', '=', user)
+        .execute()
+    ).length;
+  const armed = async (): ReturnType<typeof setup> => {
+    const world = await setup();
+    await atomicallyOn(cloned.db)(
+      async (tx) =>
+        await setReminder(tx, clock, world.user, world.message, due.now().toISOString()),
+    );
+    return world;
+  };
+
+  test('a reminder of a suspended workspace waits instead of being deleted, and is told once after the lift', async () => {
+    const closed = await armed();
+    const open = await armed();
+    await markSuspended(cloned.db, closed.room.workspaceId, clock.now());
+    const later = fixedClock(new Date(due.now().getTime() + 31 * 86_400_000));
+    expect(await deliverReminders({ ...closed.dependencies, clock: later })).toBe(1);
+    expect(await remindersOf(open.user)).toBe(0);
+    expect(await remindersOf(closed.user)).toBe(1);
+
+    await markLifted(cloned.db, closed.room.workspaceId, later.now());
+    expect(await deliverReminders({ ...closed.dependencies, clock: later })).toBe(1);
+    expect(await deliverReminders({ ...closed.dependencies, clock: later })).toBe(0);
+  });
+
+  test('a suspension between the listing and the telling keeps the reminder, a signed-out source’s too', async () => {
+    for (const signedOut of [false, true]) {
+      const { room, user, dependencies } = await armed();
+      if (signedOut) {
+        const { sessionId } = await aSession(cloned.db, clock, user);
+        await cloned.db
+          .updateTable('sessions')
+          .set({ revoked_at: clock.now() })
+          .where('id', '=', sessionId)
+          .execute();
+        await cloned.db
+          .updateTable('message_reminders')
+          .set({ source_session_id: sessionId })
+          .where('user_id', '=', user)
+          .execute();
+      }
+      let closed = false;
+      const database = watchStatements(cloned.db, async (statement) => {
+        if (closed || !statement.includes('order by "remind_at"')) return;
+        closed = true;
+        await markSuspended(cloned.db, room.workspaceId, clock.now());
+      });
+      expect(await deliverReminders({ ...dependencies, database })).toBe(0);
+      expect({ signedOut, closed, kept: await remindersOf(user) }).toEqual({
+        signedOut,
+        closed: true,
+        kept: 1,
+      });
+    }
   });
 });

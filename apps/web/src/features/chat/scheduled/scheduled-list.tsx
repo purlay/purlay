@@ -47,6 +47,7 @@ type ReasonKey =
   | 'scheduled.reason.file'
   | 'scheduled.reason.access'
   | 'scheduled.reason.word'
+  | 'scheduled.reason.suspended'
   | 'scheduled.reason.other';
 
 const reasonKey = (code: string | null): ReasonKey => {
@@ -67,6 +68,8 @@ const reasonKey = (code: string | null): ReasonKey => {
       return 'scheduled.reason.file';
     case 'FORBIDDEN_WORD':
       return 'scheduled.reason.word';
+    case 'WORKSPACE_SUSPENDED':
+      return 'scheduled.reason.suspended';
     case 'FORBIDDEN':
     case 'WORKSPACE_ACCESS_REQUIRED':
     case 'WORKSPACE_NOT_FOUND':

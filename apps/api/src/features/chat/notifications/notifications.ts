@@ -30,6 +30,7 @@ import { excerptOf } from '@purlay/markdown';
 import { NEEDS_YOU, THREAD_EXCERPT_MAX, NotificationType } from '@purlay/types';
 import { isoInstant, type Clock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
+import { inWorkspaceThat, openWorkspace } from '../../../platform/workspace-standing';
 import {
   requireThreadContextById,
   withinCurrentMessageHistory,
@@ -204,7 +205,10 @@ export const readNotifications = async (
     .where('notifications.user_id', '=', userId)
     .where('notifications.read_at', 'is', null);
   if ('ids' in input) {
-    unread = unread.where('notifications.id', 'in', input.ids);
+    // One of a workspace that is closed is not the caller's to read meanwhile, as an id that is nobody's (D-569).
+    unread = unread
+      .where('notifications.id', 'in', input.ids)
+      .where(inWorkspaceThat(sql.ref('notifications.workspace_id'), openWorkspace('workspaces')));
   } else {
     const context = await requireWorkspaceMembership(transaction, userId, input.workspaceId);
     unread = unread.where('notifications.workspace_id', '=', context.workspaceId);

@@ -352,6 +352,14 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
   },
   {
+    id: 'notice-marked-read-by-id-while-suspended',
+    why: 'a notice of a suspended workspace is read away by its id',
+    file: 'apps/api/src/features/chat/notifications/notifications.ts',
+    find: "      .where(inWorkspaceThat(sql.ref('notifications.workspace_id'), openWorkspace('workspaces')));",
+    replace: '      .where(sql<boolean>`true`);',
+    tests: ['apps/api/src/features/chat/notifications/notifications.integration.test.ts'],
+  },
+  {
     id: 'push-queued-chat-allows-deleted-message',
     why: 'a queued push survives deletion of its source message',
     file: 'apps/api/src/features/chat/notifications/push-notices.ts',

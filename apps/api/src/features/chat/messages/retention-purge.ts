@@ -23,6 +23,8 @@
  *   finds it gone (`404`); two runs at once take different rows; nothing here waits on a row a reader
  *   or a sender holds, so no cycle can close. Each batch is its own transaction: a backlog is a loop,
  *   and a batch of only busy rows ends the night's loop rather than spinning on it.
+ * - **A suspended workspace loses nothing** (D-569), nor for a week after the lift. The list leaves it out, and each batch asks
+ *   again behind its gate: a night that had begun ends at the next batch.
  * - **One audit row per workspace, per run** (I-10), with what was cleared, as strings — written when
  *   nothing was, and written when a batch failed, with what had committed and `incomplete`. A workspace
  *   that fails does not stop the others; the run fails after them, naming it. A file the store would
@@ -53,6 +55,7 @@ import {
   type RemovedRow,
 } from './tombstone';
 import { retainableWorkspace } from '../../../platform/workspace-standing';
+import { throughGate } from '../../../modules/auth/person-locks';
 
 /** Messages one transaction takes, so a long history is a loop and not one long lock. */
 export const PURGE_BATCH = 500;
@@ -312,6 +315,25 @@ const forgetReports = async (
     .execute();
 };
 
+/** Whether it may still be removed from, behind its gate: asked by every transaction of the night that removes. */
+const stillRetainable = async (
+  transaction: ChatTx,
+  now: Date,
+  workspaceId: string,
+): Promise<boolean> =>
+  (await throughGate(
+    transaction,
+    workspaceId,
+    async (gate) =>
+      await transaction
+        .selectFrom('workspaces')
+        .select('id')
+        .where('id', '=', workspaceId)
+        .where(retainableWorkspace(now))
+        .where(gate)
+        .executeTakeFirst(),
+  )) !== undefined;
+
 /** What the purge did in one workspace. */
 export interface Purged {
   readonly cleared: number;
@@ -337,8 +359,10 @@ export const purgeWorkspace = async (
   try {
     for (const phase of [purgeReplies, purgeRoots]) {
       for (;;) {
-        const batch = await atomicallyOn(database)(
-          async (transaction) => await phase(transaction, now, workspace.id, cutoff),
+        const batch = await atomicallyOn(database)(async (transaction) =>
+          (await stillRetainable(transaction, now, workspace.id))
+            ? await phase(transaction, now, workspace.id, cutoff)
+            : NOTHING,
         );
         done.cleared += batch.cleared;
         done.deleted += batch.deleted;
@@ -353,7 +377,10 @@ export const purgeWorkspace = async (
         if (batch.last) break;
       }
     }
-    await forgetReports(database, now, workspace.id, cutoff);
+    await atomicallyOn(database)(async (transaction) => {
+      if (await stillRetainable(transaction, now, workspace.id))
+        await forgetReports(transaction, now, workspace.id, cutoff);
+    });
   } catch (error) {
     failure = error;
   }

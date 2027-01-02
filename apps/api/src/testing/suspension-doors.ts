@@ -25,25 +25,31 @@ export const JOBS: Readonly<Record<string, Door>> = {
     test: 'missed mail of a suspended workspace waits, and the letters of the person’s other workspaces go on',
     in: MISSED_MAIL,
   },
-  'deliver:webhooks': byItsCondition('nothing is sent out'),
+  'deliver:webhooks': {
+    test: 'nothing is sent out of a suspended workspace, another’s goes in the same pass, and what waited goes after the lift',
+    in: 'apps/api/src/features/chat/integrations/outgoing-webhooks.integration.test.ts',
+  },
   'purge:trash': byItsCondition('the trash is kept, and for a week after the lift'),
   'purge:retention': {
-    owed: 'piece 3',
-    what: 'each batch asks again, not the list alone: one that has begun goes on deleting',
+    test: 'a suspension that comes while a night’s purge goes on ends it at the next batch, and the trail says what had gone',
+    in: 'apps/api/src/features/chat/messages/retention-purge.integration.test.ts',
   },
   'mail:reports': {
-    owed: 'piece 3',
-    what: 'the letter goes to the server’s administrator alone (`waitingFor` and the choice of people)',
+    test: 'a report of a suspended workspace is mailed to the server’s administrator alone, and to its own people after the lift',
+    in: 'apps/api/src/features/chat/reports/reports.integration.test.ts',
   },
   'sweep:guest-expiry': {
-    owed: 'piece 3',
-    what: 'nothing of an ended guest’s is deleted while nobody can extend them',
+    test: 'nothing of an ended guest’s is deleted while the workspace is suspended, another’s is, and it is after the lift',
+    in: 'apps/api/src/features/chat/channels/guest-expiry.integration.test.ts',
   },
   'sweep:inbox': {
     test: 'no notice of a suspended workspace is deleted by age, nor for a week after the lift, while another’s go in the same run',
     in: 'apps/api/src/modules/inbox/sweep.integration.test.ts',
   },
-  'sweep:reports': { owed: 'piece 3', what: 'no report is deleted by age' },
+  'sweep:reports': {
+    test: 'no report of a suspended workspace is deleted by age, nor for a week after the lift, while another’s go',
+    in: 'apps/api/src/features/chat/reports/reports.integration.test.ts',
+  },
   'sweep:webhook-deliveries': {
     goesOn: 'a log of calls, whose payloads are kept for a short time on purpose',
   },
@@ -63,14 +69,17 @@ export const JOBS: Readonly<Record<string, Door>> = {
 /** What the modules run beside the requests, by the name on each one's slot. */
 export const WORKERS: Readonly<Record<string, Door>> = {
   'deliver:scheduled': {
-    owed: 'piece 3',
-    what: 'a scheduled message waits instead of failing, and a failed one is not removed after 30 days',
+    test: 'a message of a suspended workspace waits untouched however long, a failed one is kept, and another’s is sent',
+    in: 'apps/api/src/features/chat/scheduled/scheduled.integration.test.ts',
   },
   'deliver:reminders': {
-    owed: 'piece 3',
-    what: 'a message’s reminder waits instead of being deleted',
+    test: 'a reminder of a suspended workspace waits instead of being deleted, and is told once after the lift',
+    in: 'apps/api/src/features/chat/reminders/reminders.integration.test.ts',
   },
-  'deliver:urgent-repeats': byItsCondition('an urgent message is not repeated'),
+  'deliver:urgent-repeats': {
+    test: 'an urgent message of a suspended workspace is not repeated, another workspace’s is',
+    in: 'apps/api/src/features/chat/notifications/urgent-repeats.integration.test.ts',
+  },
   'make:repeats': byItsCondition('no item is made'),
   'deliver:item-reminders': {
     owed: 'piece 3',
@@ -121,19 +130,25 @@ export const BESIDES: Readonly<Record<string, Door>> = {
     what: 'it asks nothing of the suspension today: what GitHub tells of an item or of the connection is decided and tested',
   },
   'a scheduled message whose time passed meanwhile': {
-    owed: 'piece 3',
-    what: 'it is not sent at the lift: it fails with WORKSPACE_SUSPENDED, and its author may send it then',
+    test: 'a scheduled message whose time passed during a suspension is not sent at the lift, and its author may send it',
+    in: 'apps/api/src/features/chat/scheduled/scheduled.integration.test.ts',
   },
-  'incoming webhooks and GitHub feeds': byItsCondition('404, as of a deleted one'),
+  'incoming webhooks and GitHub feeds': {
+    test: 'a hook of a suspended workspace is not found, as of a deleted one, and posts again once it is lifted',
+    in: 'apps/api/src/features/chat/integrations/incoming-webhooks.integration.test.ts',
+  },
   'the company sign-in’s page': {
     owed: 'piece 3',
     what: 'the callback’s refusal in words; no session is made already',
   },
   'notices marked read by their id': {
-    owed: 'piece 3',
-    what: '`notifications.ts` marks them without asking the workspace',
+    test: 'a notice of a suspended workspace is not marked read by its id, another workspace’s in the same request is',
+    in: 'apps/api/src/features/chat/notifications/notifications.integration.test.ts',
   },
-  'the reason on a failed scheduled message': { owed: 'piece 3', what: '`scheduled-list.tsx`' },
+  'the reason on a failed scheduled message': {
+    test: 'a failed one says why (%s)',
+    in: 'apps/web/src/features/chat/scheduled/scheduled-list.test.tsx',
+  },
   'the administrator’s deletion': {
     owed: 'piece 4',
     what: 'asked for and taken back from the console; the purge empties the reason too',

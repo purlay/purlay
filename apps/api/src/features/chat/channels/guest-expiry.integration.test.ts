@@ -23,6 +23,8 @@ import { deliverReminders } from '../reminders/delivery';
 import { storeUpload } from '../../../modules/attachments/uploads';
 import { createGuestInvitation } from '../../../modules/workspaces/guest-invitations';
 import { acceptInvitation } from '../../../modules/workspaces/invitations';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import { aRoom } from '../../../testing/rooms';
 import { aUserRow } from '../../../testing/users';
 import { aMemoryStore } from '../../../testing/storage';
@@ -928,4 +930,43 @@ describe('integration: bounded expired guest cleanup', () => {
       expect((await sweepExpiredGuests({ database: db })).guests).toBe(0);
     });
   }, 30_000);
+});
+
+describe('integration: the expired guests of a suspended workspace (D-569)', () => {
+  test('nothing of an ended guest’s is deleted while the workspace is suspended, another’s is, and it is after the lift', async () => {
+    await withRollback(async (db) => {
+      const closed = await setup(db);
+      const open = await setup(db);
+      for (const value of [closed, open]) await expire(db, value.workspaceId, value.guestId);
+      await markSuspended(db, closed.workspaceId, new Date());
+
+      expect(await sweepExpiredGuests({ database: db })).toMatchObject({
+        guests: 1,
+        scheduled: 1,
+        reminders: 1,
+      });
+      await markLifted(db, closed.workspaceId, new Date());
+      expect(await sweepExpiredGuests({ database: db })).toMatchObject({
+        guests: 1,
+        scheduled: 1,
+        reminders: 1,
+      });
+    });
+  });
+
+  test('a suspension between the listing of the guests and their cleaning deletes nothing', async () => {
+    const value = await cloned.db.transaction().execute(async (tx) => {
+      const made = await setup(tx);
+      await expire(tx, made.workspaceId, made.guestId);
+      return made;
+    });
+    let closed = false;
+    const database = watchStatements(cloned.db, async (statement) => {
+      if (closed || !statement.includes('order by "guest_expires_at"')) return;
+      closed = true;
+      await markSuspended(cloned.db, value.workspaceId, new Date());
+    });
+    expect(await sweepExpiredGuests({ database })).toMatchObject({ scheduled: 0, reminders: 0 });
+    expect(closed).toBe(true);
+  });
 });

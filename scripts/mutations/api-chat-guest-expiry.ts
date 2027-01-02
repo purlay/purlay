@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const API_CHAT_GUEST_EXPIRY: readonly Mutation[] = [
   {
+    id: 'guest-cleaned-while-suspended',
+    why: 'a suspension after the listing and the guest’s things are deleted all the same',
+    file: 'apps/api/src/features/chat/channels/guest-expiry.ts',
+    find: '    .where(openWorkspace())\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/channels/guest-expiry.integration.test.ts'],
+  },
+  {
     id: 'guest-expiry-attachment-claim-omitted',
     why: 'cleanup fails to claim available attachment rows before parent locks',
     file: 'apps/api/src/features/chat/channels/guest-expiry.ts',
@@ -174,7 +182,7 @@ export const API_CHAT_GUEST_EXPIRY: readonly Mutation[] = [
     id: 'guest-expiry-workspace-mutex-omitted',
     why: 'cleanup crosses an edit that owns the workspace mutex',
     file: 'apps/api/src/features/chat/channels/guest-expiry.ts',
-    find: "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    .forNoKeyUpdate()\n    .skipLocked()\n    .executeTakeFirst();\n  if (workspace === undefined) return { ...outcome, deferred: 1 };",
+    find: "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    // Suspended since the listing: nothing of theirs is deleted while nobody can extend them (D-569).\n    .where(openWorkspace())\n    .forNoKeyUpdate()\n    .skipLocked()\n    .executeTakeFirst();\n  if (workspace === undefined) return { ...outcome, deferred: 1 };",
     replace: '',
     tests: ['apps/api/src/features/chat/channels/guest-expiry.integration.test.ts'],
   },
@@ -182,9 +190,9 @@ export const API_CHAT_GUEST_EXPIRY: readonly Mutation[] = [
     id: 'guest-expiry-workspace-waits-on-edit',
     why: 'cleanup holds children while waiting on an editor',
     file: 'apps/api/src/features/chat/channels/guest-expiry.ts',
-    find: "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    .forNoKeyUpdate()\n    .skipLocked()\n    .executeTakeFirst();",
+    find: "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    // Suspended since the listing: nothing of theirs is deleted while nobody can extend them (D-569).\n    .where(openWorkspace())\n    .forNoKeyUpdate()\n    .skipLocked()\n    .executeTakeFirst();",
     replace:
-      "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    .forNoKeyUpdate()\n    .executeTakeFirst();",
+      "  const workspace = await tx\n    .selectFrom('workspaces')\n    .select('id')\n    .where('id', '=', workspaceId)\n    // Suspended since the listing: nothing of theirs is deleted while nobody can extend them (D-569).\n    .where(openWorkspace())\n    .forNoKeyUpdate()\n    .executeTakeFirst();",
     tests: ['apps/api/src/features/chat/channels/guest-expiry.integration.test.ts'],
   },
 ];

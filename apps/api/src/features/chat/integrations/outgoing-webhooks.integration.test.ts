@@ -41,6 +41,7 @@ import {
 } from './outgoing-webhooks';
 import { dispatchWebhooks, sweepWebhookDeliveries, webhookSignature } from './webhook-dispatcher';
 import { AppError } from '../../../platform/errors';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 const now = new Date('2026-11-14T12:00:00.000Z');
 const clock = fixedClock(now);
 const cipher = credentialCipher(testConfig().ENCRYPTION_KEY);
@@ -484,6 +485,31 @@ describe('integration: webhook regression coverage', () => {
       expect(
         JSON.stringify(await outgoingDeliveries(db, w.alice, w.created.webhook.id)),
       ).not.toContain('secret URL');
+    });
+  });
+});
+
+describe('integration: the outgoing webhooks of a suspended workspace (D-569)', () => {
+  test('nothing is sent out of a suspended workspace, another’s goes in the same pass, and what waited goes after the lift', async () => {
+    await withRollback(async (db) => {
+      const closed = await world(db);
+      const open = await world(db);
+      await closed.send('kapalı');
+      await open.send('açık');
+      await markSuspended(db, closed.room.workspaceId, now);
+      const sent: string[] = [];
+      const post: WebhookPost = (_url, _headers, body) => {
+        sent.push(new TextDecoder().decode(body));
+        return Promise.resolve({ status: 204, error: null });
+      };
+      await open.run(post);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain(open.room.workspaceId);
+
+      await markLifted(db, closed.room.workspaceId, now);
+      await closed.run(post);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toContain(closed.room.workspaceId);
     });
   });
 });

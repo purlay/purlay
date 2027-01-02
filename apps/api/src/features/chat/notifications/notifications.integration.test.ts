@@ -25,6 +25,7 @@ import { aRoom, counters, type Room } from '../../../testing/rooms';
 import { countStatements } from '../../../testing/statement-counter';
 import { sendMessage, type Sent } from '../messages/messages';
 import { inboxOf, readNotifications } from './notifications';
+import { markSuspended } from '../../../testing/suspension-world';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -693,6 +694,36 @@ describe('integration: notification type filtering before pagination', () => {
       });
       expect(larger.count()).toBe(small.count());
       expect(larger.count()).toBeGreaterThan(0);
+    });
+  });
+});
+
+describe('integration: marking read in a suspended workspace (D-569)', () => {
+  test('a notice of a suspended workspace is not marked read by its id, another workspace’s in the same request is', async () => {
+    await withRollback(async (db) => {
+      const closed = await aRoom(db, ['alice', 'bob']);
+      await mentions(db, closed, ['kapalı']);
+      const bob = member(closed, 'bob').userId;
+      const open = await aRoom(db, ['alice']);
+      await alsoIn(db, open, bob);
+      await mentions(db, { ...open, members: { ...open.members, bob: member(closed, 'bob') } }, [
+        'açık',
+      ]);
+      const ids = (
+        await db.selectFrom('notifications').select('id').where('user_id', '=', bob).execute()
+      ).map((row) => row.id);
+      expect(ids).toHaveLength(2);
+      await markSuspended(db, closed.workspaceId, NOW);
+      const told = await read(db, bob, { ids });
+      expect(told.map((entry) => entry.channelId)).toEqual([open.channelId]);
+      expect(
+        await db
+          .selectFrom('notifications')
+          .select('workspace_id')
+          .where('user_id', '=', bob)
+          .where('read_at', 'is', null)
+          .execute(),
+      ).toEqual([{ workspace_id: closed.workspaceId }]);
     });
   });
 });

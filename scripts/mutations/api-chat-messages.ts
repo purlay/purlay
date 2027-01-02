@@ -1014,8 +1014,8 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     id: 'report-copy-past-retention',
     why: 'a message past the workspace’s window is still read in a report of it',
     file: 'apps/api/src/features/chat/messages/retention-purge.ts',
-    find: '    await forgetReports(database, now, workspace.id, cutoff);\n',
-    replace: '',
+    find: 'await forgetReports(transaction, now, workspace.id, cutoff);',
+    replace: 'void 0;',
     tests: ['apps/api/src/features/chat/reports/reports.integration.test.ts'],
   },
   {
@@ -1033,6 +1033,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     find: "    if (target.parentId !== null) {\n      throw notResolvable('Only the message that started a thread can be resolved.');\n    }\n",
     replace: '',
     tests: ['apps/api/src/features/chat/messages/threads.integration.test.ts'],
+  },
+  {
+    id: 'retention-batch-goes-on-while-suspended',
+    why: 'a night that had begun goes on deleting a workspace that has been suspended',
+    file: 'apps/api/src/features/chat/messages/retention-purge.ts',
+    find: '(await stillRetainable(transaction, now, workspace.id))\n            ? await phase',
+    replace: 'true\n            ? await phase',
+    tests: ['apps/api/src/features/chat/messages/retention-purge.integration.test.ts'],
   },
   {
     id: 'retention-deletes-a-root-holding-replies',

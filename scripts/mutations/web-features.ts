@@ -5703,6 +5703,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/scheduled/scheduled-list.test.tsx'],
   },
   {
+    id: 'scheduled-reason-suspended-unsaid',
+    why: 'a message not sent because its time passed in a suspension says only that it could not be delivered',
+    file: 'apps/web/src/features/chat/scheduled/scheduled-list.tsx',
+    find: "    case 'WORKSPACE_SUSPENDED':\n      return 'scheduled.reason.suspended';\n",
+    replace: '',
+    tests: ['apps/web/src/features/chat/scheduled/scheduled-list.test.tsx'],
+  },
+  {
     id: 'search-author-dropped-by-where',
     why: 'choosing where to look forgets who was chosen, and the list quietly widens to everybody',
     file: 'apps/web/src/features/chat/search/search-screen.tsx',

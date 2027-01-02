@@ -36,6 +36,7 @@ import {
   tableExists,
   type Expression,
   type ExpressionBuilder,
+  type RawBuilder,
   type SqlBool,
 } from '@purlay/db';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
@@ -105,24 +106,27 @@ const pastChannelWindow =
       ]),
     ]);
 
-/** Whether it may still be removed from, behind its gate: asked by every transaction of the night that has something to remove, and by no other. */
+/**
+ * Whether it may still be removed from, behind its gate: asked by every transaction of the night that has something to remove,
+ * and by no other. Asked again once the gate is held, in a statement of its own: the first read one snapshot, taken before the
+ * gate was got (D-569).
+ */
 const stillRetainable = async (
   transaction: ChatTx,
   now: Date,
   workspaceId: string,
-): Promise<boolean> =>
-  (await throughGate(
-    transaction,
-    workspaceId,
-    async (gate) =>
-      await transaction
-        .selectFrom('workspaces')
-        .select('id')
-        .where('id', '=', workspaceId)
-        .where(retainableWorkspace(now))
-        .where(gate)
-        .executeTakeFirst(),
-  )) !== undefined;
+): Promise<boolean> => {
+  const ask = async (gate: RawBuilder<boolean>) =>
+    await transaction
+      .selectFrom('workspaces')
+      .select('id')
+      .where('id', '=', workspaceId)
+      .where(retainableWorkspace(now))
+      .where(gate)
+      .executeTakeFirst();
+  await throughGate(transaction, workspaceId, ask);
+  return (await ask(sql<boolean>`true`)) !== undefined;
+};
 
 /** One batch of replies older than the window: deleted, and their threads summed again. */
 const purgeReplies = async (

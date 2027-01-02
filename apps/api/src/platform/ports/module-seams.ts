@@ -111,8 +111,9 @@ export const noSeams: ModuleSeams = {
 
 /**
  * Takes the workspace's gate and says whether it still stands open: it was listed before the visit, and may have been suspended
- * since (D-569). One statement where nobody has the gate alone, as the gate by itself was; where somebody has, it is waited for
- * and the question asked after it (`throughGate` of `modules/auth/person-locks`, which the platform cannot import).
+ * since (D-569). The gate is tried in a first statement and waited for where somebody has it alone (`throughGate` of
+ * `modules/auth/person-locks`, which the platform cannot import). The answer is always a statement of its own after it: one
+ * statement reads one snapshot, taken before the gate was got, and a suspension committed between the two is not in it.
  */
 const openBehindGate = async (transaction: Transaction, workspaceId: string): Promise<boolean> => {
   const ask = async (gate: RawBuilder<boolean>): Promise<boolean> =>
@@ -123,8 +124,8 @@ const openBehindGate = async (transaction: Transaction, workspaceId: string): Pr
       .where(openWorkspace())
       .where(gate)
       .executeTakeFirst()) !== undefined;
-  if (await ask(workspaceGateTried(workspaceId))) return true;
-  await workspaceGate(workspaceId, 'with others').execute(transaction);
+  if (!(await ask(workspaceGateTried(workspaceId))))
+    await workspaceGate(workspaceId, 'with others').execute(transaction);
   return await ask(sql<boolean>`true`);
 };
 

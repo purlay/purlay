@@ -784,4 +784,77 @@ describe('integration: the retention purge of a suspended workspace (D-569)', ()
       await clone.drop();
     }
   }, 60_000);
+
+  /** Purges a room with one old message, closing its workspace as the first statement holding `after` is answered. */
+  const closedAsAnswered = async (
+    after: string,
+    arrange: (db: Transaction, room: Room) => Promise<string>,
+    left: (db: Transaction, message: string) => Promise<unknown>,
+  ): Promise<unknown> => {
+    const clone = await cloneIntegrationDatabase();
+    try {
+      const db = clone.db as unknown as Transaction;
+      const room = await aRoom(db, ['alice', 'bob']);
+      await keep(db, room, WINDOW_DAYS);
+      const message = await arrange(db, room);
+      let closed = false;
+      const watched = watchStatements(clone.db, async (statement) => {
+        if (closed || !statement.includes(after)) return;
+        closed = true;
+        await markSuspended(clone.db, room.workspaceId, NOW);
+      });
+      await purgeRetention({ ...deps(db), database: watched });
+      return { closed, left: await left(db, message) };
+    } finally {
+      await clone.drop();
+    }
+  };
+
+  test('a suspension committed as a batch gets the gate removes nothing', async () => {
+    const outcome = await closedAsAnswered(
+      'pg_try_advisory_xact_lock_shared',
+      async (db, room) =>
+        await atomicallyOn(db)(async (tx) => await post(tx, room, 'alice', old, 'alone')),
+      async (db, message) => (await present(db, [message])).length,
+    );
+    expect(outcome).toEqual({ closed: true, left: 1 });
+  }, 60_000);
+
+  test('a suspension that comes before the reports are forgotten keeps them', async () => {
+    const outcome = await closedAsAnswered(
+      'from "content_reports"',
+      async (db, room) => {
+        // A root held by a younger reply stays, so its report is the purge's to forget by itself.
+        const root = await atomicallyOn(db)(async (tx) => {
+          const first = await post(tx, room, 'alice', old, 'root');
+          await post(tx, room, 'bob', after(DAY_MS), 'reply', first);
+          return first;
+        });
+        await db
+          .insertInto('content_reports')
+          .values({
+            id: messageId(NOW),
+            workspace_id: room.workspaceId,
+            reporter_id: member(room, 'bob').userId,
+            reported_user_id: member(room, 'alice').userId,
+            message_id: root,
+            message_content: 'root',
+            reason: 'spam',
+            note: '',
+            created_at: NOW,
+          })
+          .execute();
+        return root;
+      },
+      async (db, message) =>
+        (
+          await db
+            .selectFrom('content_reports')
+            .select('id')
+            .where('message_id', '=', message)
+            .execute()
+        ).length,
+    );
+    expect(outcome).toEqual({ closed: true, left: 1 });
+  }, 60_000);
 });

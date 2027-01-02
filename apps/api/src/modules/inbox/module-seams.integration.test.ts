@@ -20,6 +20,7 @@ import { createMetricsRegistry } from '../../platform/metrics';
 import { aMovableClock, aRecordingLogger, NOW } from '../../testing/doubles';
 import { NOTE_CREATED, NOTES, WIKI, aPublishWorld, aWorkspaceRow } from '../../testing/facts';
 import { aRoom } from '../../testing/rooms';
+import { watchStatements } from '../../testing/statement-counter';
 import { markLifted, markSuspended } from '../../testing/suspension-world';
 import { aUserRow } from '../../testing/users';
 import { claimDue, deliver } from '../../platform/outbox-drain';
@@ -164,6 +165,23 @@ describe('integration: a worker’s visit tells the build something', () => {
     expect({ ran, told: announced.flat() }).toEqual({ ran: false, told: [] });
     await markLifted(cloned.db, room.workspaceId, NOW);
     expect(await visit()).toBe('done');
+  });
+
+  test('a suspension committed as the gate is got is seen: the work is not run', async () => {
+    const room = await aRoom(cloned.db, ['alice']);
+    const turn = mintTurn({ workspaceId: room.workspaceId, modules: null });
+    let closed = false;
+    const database = watchStatements(cloned.db, async (statement) => {
+      if (closed || !statement.includes('pg_try_advisory_xact_lock_shared')) return;
+      closed = true;
+      await markSuspended(cloned.db, room.workspaceId, NOW);
+    });
+    let ran = false;
+    const visited = await inWorkspace(seamsOf('wiki'), database, turn, () => {
+      ran = true;
+      return Promise.resolve('done');
+    });
+    expect({ closed, ran, visited }).toEqual({ closed: true, ran: false, visited: undefined });
   });
 
   test('a notice that names the person whose act it tells of has them as its actor, and is not written for them', async () => {

@@ -184,13 +184,14 @@ describe('integration: the server’s administrator asks for a workspace’s del
     const turkish = letters.find((letter) => letter.subject.includes('silinecek'));
     const english = letters.find((letter) => letter.subject.includes('to be deleted'));
     expect(turkish?.to).toBe(await emailOf(second));
-    for (const [letter, date] of [
-      [english, 'January 9, 2027'],
-      [turkish, '9 Ocak 2027'],
+    // Noon in UTC, by the clock of Istanbul. What the zone is called there is the system's: one says TSİ, another GMT+3.
+    for (const [letter, date, time] of [
+      [english, 'January 9, 2027', /\b3:00\sPM\s(?:GMT\+3|TRT)/u],
+      [turkish, '9 Ocak 2027', /\b15:00\s(?:GMT\+3|TSİ)/u],
     ] as const) {
       expect(letter?.text).toContain(DELETED_NAME);
       expect(letter?.text).toContain(date);
-      expect(letter?.text).toContain('GMT+3');
+      expect(letter?.text).toMatch(time);
       expect(letter?.text).toContain(ORIGIN);
       expect(letter?.text).not.toContain('wd-late-admin');
     }

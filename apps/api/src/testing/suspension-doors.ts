@@ -14,10 +14,6 @@ export type Door =
 const MISSED_MAIL = 'apps/api/src/features/chat/notifications/missed-mail.integration.test.ts';
 const EXPORTS = 'apps/api/src/ingress/http/exports.integration.test.ts';
 const SOCKETS = 'apps/api/src/ingress/ws/workspace-suspension.integration.test.ts';
-const byItsCondition = (what: string): Door => ({
-  owed: 'piece 3',
-  what: `${what}; its condition is there, the test is not`,
-});
 
 /** `modules/jobs/schedule.ts`. */
 export const JOBS: Readonly<Record<string, Door>> = {
@@ -29,7 +25,10 @@ export const JOBS: Readonly<Record<string, Door>> = {
     test: 'nothing is sent out of a suspended workspace, another’s goes in the same pass, and what waited goes after the lift',
     in: 'apps/api/src/features/chat/integrations/outgoing-webhooks.integration.test.ts',
   },
-  'purge:trash': byItsCondition('the trash is kept, and for a week after the lift'),
+  'purge:trash': {
+    test: 'is kept whole however long it is suspended, and for a week after the lift, while another’s goes in the same run',
+    in: 'apps/api/src/features/projects/http/trash-purge-job.integration.test.ts',
+  },
   'purge:retention': {
     test: 'a suspension that comes while a night’s purge goes on ends it at the next batch, and the trail says what had gone',
     in: 'apps/api/src/features/chat/messages/retention-purge.integration.test.ts',
@@ -39,7 +38,7 @@ export const JOBS: Readonly<Record<string, Door>> = {
     in: 'apps/api/src/features/chat/reports/reports.integration.test.ts',
   },
   'sweep:guest-expiry': {
-    test: 'nothing of an ended guest’s is deleted while the workspace is suspended, another’s is, and it is after the lift',
+    test: 'nothing of an ended guest’s is deleted while the workspace is suspended, nor for a week after the lift, while another’s is',
     in: 'apps/api/src/features/chat/channels/guest-expiry.integration.test.ts',
   },
   'sweep:inbox': {

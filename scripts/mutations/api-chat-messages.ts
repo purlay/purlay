@@ -1038,8 +1038,8 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     id: 'retention-batch-goes-on-while-suspended',
     why: 'a night that had begun goes on deleting a workspace that has been suspended',
     file: 'apps/api/src/features/chat/messages/retention-purge.ts',
-    find: '(await stillRetainable(transaction, now, workspace.id))\n            ? await phase',
-    replace: 'true\n            ? await phase',
+    find: '        .where(retainableWorkspace(now))\n        .where(gate)\n',
+    replace: '        .where(gate)\n',
     tests: ['apps/api/src/features/chat/messages/retention-purge.integration.test.ts'],
   },
   {

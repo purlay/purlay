@@ -25,6 +25,8 @@ import { createGuestInvitation } from '../../../modules/workspaces/guest-invitat
 import { acceptInvitation } from '../../../modules/workspaces/invitations';
 import { watchStatements } from '../../../testing/statement-counter';
 import { markLifted, markSuspended } from '../../../testing/suspension-world';
+import { DAY_MS, type Clock } from '../../../platform/clock';
+import { KEPT_AFTER_LIFT_DAYS } from '../../../platform/workspace-standing';
 import { aRoom } from '../../../testing/rooms';
 import { aUserRow } from '../../../testing/users';
 import { aMemoryStore } from '../../../testing/storage';
@@ -933,7 +935,7 @@ describe('integration: bounded expired guest cleanup', () => {
 });
 
 describe('integration: the expired guests of a suspended workspace (D-569)', () => {
-  test('nothing of an ended guest’s is deleted while the workspace is suspended, another’s is, and it is after the lift', async () => {
+  test('nothing of an ended guest’s is deleted while the workspace is suspended, nor for a week after the lift, while another’s is', async () => {
     await withRollback(async (db) => {
       const closed = await setup(db);
       const open = await setup(db);
@@ -945,8 +947,16 @@ describe('integration: the expired guests of a suspended workspace (D-569)', () 
         scheduled: 1,
         reminders: 1,
       });
-      await markLifted(db, closed.workspaceId, new Date());
-      expect(await sweepExpiredGuests({ database: db })).toMatchObject({
+      const liftedAt = new Date();
+      await markLifted(db, closed.workspaceId, liftedAt);
+      const afterLift = (ms: number): Clock => fixedClock(new Date(liftedAt.getTime() + ms));
+      const week = KEPT_AFTER_LIFT_DAYS * DAY_MS;
+      expect(await sweepExpiredGuests({ database: db, clock: afterLift(week - 1) })).toMatchObject({
+        guests: 0,
+        scheduled: 0,
+        reminders: 0,
+      });
+      expect(await sweepExpiredGuests({ database: db, clock: afterLift(week) })).toMatchObject({
         guests: 1,
         scheduled: 1,
         reminders: 1,

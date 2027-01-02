@@ -105,6 +105,25 @@ const pastChannelWindow =
       ]),
     ]);
 
+/** Whether it may still be removed from, behind its gate: asked by every transaction of the night that has something to remove, and by no other. */
+const stillRetainable = async (
+  transaction: ChatTx,
+  now: Date,
+  workspaceId: string,
+): Promise<boolean> =>
+  (await throughGate(
+    transaction,
+    workspaceId,
+    async (gate) =>
+      await transaction
+        .selectFrom('workspaces')
+        .select('id')
+        .where('id', '=', workspaceId)
+        .where(retainableWorkspace(now))
+        .where(gate)
+        .executeTakeFirst(),
+  )) !== undefined;
+
 /** One batch of replies older than the window: deleted, and their threads summed again. */
 const purgeReplies = async (
   transaction: ChatTx,
@@ -123,7 +142,9 @@ const purgeReplies = async (
     .orderBy('message.created_at')
     .limit(PURGE_BATCH)
     .execute();
-  if (candidates.length === 0) return NOTHING;
+  if (candidates.length === 0 || !(await stillRetainable(transaction, now, workspaceId))) {
+    return NOTHING;
+  }
   await lockMemberships(transaction, channelsOf(candidates));
   // Each reply's root, which its thread's summary is written to: a root a send holds is left for
   // another night, and its replies with it.
@@ -241,7 +262,9 @@ const purgeRoots = async (
     .orderBy('message.created_at')
     .limit(PURGE_BATCH)
     .execute();
-  if (candidates.length === 0) return NOTHING;
+  if (candidates.length === 0 || !(await stillRetainable(transaction, now, workspaceId))) {
+    return NOTHING;
+  }
   await lockMemberships(transaction, channelsOf(candidates));
   const rows: readonly RemovedRow[] = await transaction
     .selectFrom('messages')
@@ -292,16 +315,17 @@ const purgeRoots = async (
  * holding younger replies (D-479); where the row goes, the report went with it.
  */
 const forgetReports = async (
-  database: ChatDb,
+  transaction: ChatTx,
   now: Date,
   workspaceId: string,
   cutoff: Date,
 ): Promise<void> => {
-  if (!(await tableExists(database, 'content_reports'))) return;
-  await database
-    .deleteFrom('content_reports')
-    .where('workspace_id', '=', workspaceId)
-    .where((eb) =>
+  if (!(await tableExists(transaction, 'content_reports'))) return;
+  const ofPastMessages = (
+    eb: ExpressionBuilder<ChatSchema, 'content_reports'>,
+  ): Expression<SqlBool> =>
+    eb.and([
+      eb('content_reports.workspace_id', '=', workspaceId),
       eb.exists(
         eb
           .selectFrom('messages as message')
@@ -311,28 +335,16 @@ const forgetReports = async (
           .where('message.created_at', '<', cutoff)
           .where(pastChannelWindow(now)),
       ),
-    )
-    .execute();
+    ]);
+  const one = await transaction
+    .selectFrom('content_reports')
+    .select('content_reports.id')
+    .where(ofPastMessages)
+    .limit(1)
+    .executeTakeFirst();
+  if (one === undefined || !(await stillRetainable(transaction, now, workspaceId))) return;
+  await transaction.deleteFrom('content_reports').where(ofPastMessages).execute();
 };
-
-/** Whether it may still be removed from, behind its gate: asked by every transaction of the night that removes. */
-const stillRetainable = async (
-  transaction: ChatTx,
-  now: Date,
-  workspaceId: string,
-): Promise<boolean> =>
-  (await throughGate(
-    transaction,
-    workspaceId,
-    async (gate) =>
-      await transaction
-        .selectFrom('workspaces')
-        .select('id')
-        .where('id', '=', workspaceId)
-        .where(retainableWorkspace(now))
-        .where(gate)
-        .executeTakeFirst(),
-  )) !== undefined;
 
 /** What the purge did in one workspace. */
 export interface Purged {
@@ -359,10 +371,8 @@ export const purgeWorkspace = async (
   try {
     for (const phase of [purgeReplies, purgeRoots]) {
       for (;;) {
-        const batch = await atomicallyOn(database)(async (transaction) =>
-          (await stillRetainable(transaction, now, workspace.id))
-            ? await phase(transaction, now, workspace.id, cutoff)
-            : NOTHING,
+        const batch = await atomicallyOn(database)(
+          async (transaction) => await phase(transaction, now, workspace.id, cutoff),
         );
         done.cleared += batch.cleared;
         done.deleted += batch.deleted;
@@ -378,8 +388,7 @@ export const purgeWorkspace = async (
       }
     }
     await atomicallyOn(database)(async (transaction) => {
-      if (await stillRetainable(transaction, now, workspace.id))
-        await forgetReports(transaction, now, workspace.id, cutoff);
+      await forgetReports(transaction, now, workspace.id, cutoff);
     });
   } catch (error) {
     failure = error;

@@ -894,6 +894,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/module-kit/registry.test.ts'],
   },
   {
+    id: 'kept-week-after-a-lift-forgotten',
+    why: 'what fell due during a suspension is deleted by the first run after the lift, before anybody inside could keep it',
+    file: 'apps/api/src/platform/workspace-standing.ts',
+    find: "    or ${column(alias, 'suspension_lifted_at')} <= ${new Date(now.getTime() - KEPT_AFTER_LIFT_DAYS * DAY_MS)}))`;",
+    replace: '    or true))`;',
+    tests: ['apps/api/src/features/projects/http/trash-purge-job.integration.test.ts'],
+  },
+  {
     id: 'lease-takes-a-connection-past-the-deadline',
     why: 'a request past its deadline is still given the connections it asks for next, and goes on working unseen (D-270)',
     file: 'apps/api/src/platform/module-budget.ts',

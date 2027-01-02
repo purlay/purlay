@@ -14,7 +14,9 @@ import { mailReports } from './reports/letters';
 import { sweepReports } from './reports/sweep';
 
 export const chatJobWork: Readonly<Record<string, JobWork>> = {
-  'sweep:guest-expiry': async ({ database }) => ({ ...(await sweepExpiredGuests({ database })) }),
+  'sweep:guest-expiry': async ({ database, clock }) => ({
+    ...(await sweepExpiredGuests({ database, clock })),
+  }),
   'deliver:webhooks': async ({ database, clock, log, cipher }) => {
     if (cipher === undefined) throw new Error('webhook delivery requires the credential cipher');
     return await dispatchWebhooks({ database, clock, log, cipher });

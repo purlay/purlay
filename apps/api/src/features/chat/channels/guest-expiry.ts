@@ -2,7 +2,8 @@
 import { sql, type RawBuilder } from '@purlay/db';
 import type { ChatDb, ChatTx } from '../schema';
 import { atomicallyOn } from '../../../platform/transactions';
-import { inWorkspaceThat, openWorkspace } from '../../../platform/workspace-standing';
+import { systemClock, type Clock } from '../../../platform/clock';
+import { inWorkspaceThat, retainableWorkspace } from '../../../platform/workspace-standing';
 
 const GUEST_BATCH = 100;
 const CHILD_BATCH = 100;
@@ -42,10 +43,14 @@ const pendingAttention = (): RawBuilder<boolean> => sql<boolean>`
     where channel.workspace_id = workspace_members.workspace_id and member.user_id = workspace_members.user_id
       and (member.unread_count <> 0 or member.unread_mention_count <> 0))`;
 
-const cleanOne = async (
-  tx: ChatTx,
-  candidate: { readonly id: string; readonly workspace_id: string; readonly user_id: string },
-): Promise<Counts> => {
+interface Candidate {
+  readonly id: string;
+  readonly workspace_id: string;
+  readonly user_id: string;
+}
+
+// Asked again of its workspace behind the lock: one suspended since the listing loses nothing (D-569).
+const cleanOne = async (tx: ChatTx, candidate: Candidate, now: Date): Promise<Counts> => {
   const { workspace_id: workspaceId, user_id: userId } = candidate;
   // Delivery claims a child before looking at membership. Never hold a parent while waiting for it.
   const schedules = await tx
@@ -141,8 +146,7 @@ const cleanOne = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
-    // Suspended since the listing: nothing of theirs is deleted while nobody can extend them (D-569).
-    .where(openWorkspace())
+    .where(retainableWorkspace(now))
     .forNoKeyUpdate()
     .skipLocked()
     .executeTakeFirst();
@@ -245,16 +249,26 @@ const cleanOne = async (
 
 export const sweepExpiredGuests = async ({
   database,
+  clock = systemClock,
 }: {
   readonly database: ChatDb;
+  /** Reads when a suspension was lifted; whether a guest has ended is the database's own time. */
+  readonly clock?: Clock;
 }): Promise<Counts> => {
+  const now = clock.now();
   const candidates = await database
     .selectFrom('workspace_members')
     .select(['id', 'workspace_id', 'user_id'])
     .where('access_kind', '=', 'guest')
     .where('guest_expires_at', '<=', sql<Date>`statement_timestamp()`)
     .where(pendingAttention())
-    .where(inWorkspaceThat(sql.ref('workspace_members.workspace_id'), openWorkspace('workspaces')))
+    // A suspended workspace's wait, and for a week after the lift: its owner may extend them first (D-569).
+    .where(
+      inWorkspaceThat(
+        sql.ref('workspace_members.workspace_id'),
+        retainableWorkspace(now, 'workspaces'),
+      ),
+    )
     .orderBy('guest_expires_at')
     .orderBy('workspace_id')
     .orderBy('user_id')
@@ -262,7 +276,7 @@ export const sweepExpiredGuests = async ({
     .execute();
   const total = nothing();
   for (const candidate of candidates) {
-    const outcome = await atomicallyOn(database)(async (tx) => await cleanOne(tx, candidate));
+    const outcome = await atomicallyOn(database)(async (tx) => await cleanOne(tx, candidate, now));
     for (const key of Object.keys(total) as (keyof Counts)[]) total[key] += outcome[key];
   }
   return total;

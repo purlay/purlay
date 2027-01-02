@@ -19,7 +19,7 @@ import {
 } from '@purlay/db';
 import { KEPT_AFTER_LIFT_DAYS } from '../../../platform/workspace-standing';
 import { atomicallyOn } from '../../../platform/transactions';
-import { watchStatements } from '../../../testing/statement-counter';
+import { countStatements, watchStatements } from '../../../testing/statement-counter';
 import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import { messageId } from '@purlay/types';
 import { DAY_MS, fixedClock } from '../../../platform/clock';
@@ -722,6 +722,17 @@ describe('integration: a channel that keeps its history longer (D-225)', () => {
 describe('integration: the retention purge of a suspended workspace (D-569)', () => {
   const daysBeforeNow = (days: number): Date => new Date(NOW.getTime() - days * DAY_MS);
   const old = ago(DAY_MS);
+
+  test('a night with nothing to delete asks no workspace a second time', async () => {
+    await withRollback(async (db) => {
+      for (let houses = 0; houses < 3; houses += 1)
+        await keep(db, await aRoom(db, ['alice']), WINDOW_DAYS);
+      const counted = countStatements(db);
+      await purgeRetention({ ...deps(db), database: counted.db });
+      // The list, and six for each: as many as before a suspension was asked about.
+      expect(counted.count()).toBe(1 + 3 * 6);
+    });
+  });
 
   test('a suspended workspace loses nothing, nor for a week after the lift, while another’s old history goes', async () => {
     await withRollback(async (db) => {

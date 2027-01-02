@@ -3481,6 +3481,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
   {
+    id: 'trash-purged-while-suspended',
+    why: 'a workspace suspended after the listing loses its trash for good',
+    file: 'apps/api/src/features/projects/trash-purge.ts',
+    find: '            .where(retainableWorkspace(clock.now()))\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/trash-purge-job.integration.test.ts'],
+  },
+  {
     id: 'wip-limit-counted-without-the-status-held',
     why: 'two writes into a status’s last free place both count before either commits, and both land past its hard limit (D-396)',
     file: 'apps/api/src/features/projects/wip-limit.ts',

@@ -21,6 +21,9 @@ import { somebodyWaits } from '../../../testing/at-work';
 import { aMovableClock, aRecordingLogger, NOW } from '../../../testing/doubles';
 import { aGrant } from '../../../testing/facts';
 import { aMemoryStore } from '../../../testing/storage';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
+import { KEPT_AFTER_LIFT_DAYS } from '../../../platform/workspace-standing';
 import {
   aBranch,
   aWorld,
@@ -257,4 +260,47 @@ describe('integration: what has been in the trash for thirty days is deleted for
     },
     CLONE_HOOK_MS,
   );
+});
+
+describe('integration: the trash of a suspended workspace (D-569)', () => {
+  const due = (TRASH_KEPT_DAYS + 1) * DAY_MS;
+  const at = (after: number): Date => new Date(NOW.getTime() + after);
+  /** A workspace with one item in its trash. */
+  const aTrashed = async (db: Executor, title: string): Promise<World> => {
+    const world = await aWorld(db);
+    await deleted(world, await anItem(world, title));
+    return world;
+  };
+
+  test('is kept whole however long it is suspended, and for a week after the lift, while another’s goes in the same run', async () => {
+    await withRollback(async (db) => {
+      const closed = await aTrashed(db, 'Kapalı');
+      const open = await aTrashed(db, 'Açık');
+      await markSuspended(db, closed.workspaceId, at(0));
+      expect(await runOnce(db, due)).toEqual({ deletions: 1 });
+      expect(await titlesIn(open)).toEqual([]);
+
+      await markLifted(db, closed.workspaceId, at(due));
+      const week = KEPT_AFTER_LIFT_DAYS * DAY_MS;
+      expect(await runOnce(db, due + week - A_MINUTE)).toEqual({ deletions: 0 });
+      expect(await titlesIn(closed)).toEqual(['Kapalı']);
+      expect(await runOnce(db, due + week)).toEqual({ deletions: 1 });
+      expect(await titlesIn(closed)).toEqual([]);
+    });
+  });
+
+  test('a suspension between the listing and a workspace’s batch deletes nothing of it', async () => {
+    await withRollback(async (db) => {
+      const world = await aTrashed(db, 'Kapalı');
+      let closed = false;
+      const watched = watchStatements(db, async (statement) => {
+        if (closed || !statement.startsWith('select distinct "work_items"."workspace_id"')) return;
+        closed = true;
+        await markSuspended(db, world.workspaceId, at(due));
+      });
+      expect(await runOnce(watched, due)).toEqual({ deletions: 0 });
+      expect(closed).toBe(true);
+      expect(await titlesIn(world)).toEqual(['Kapalı']);
+    });
+  });
 });

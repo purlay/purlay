@@ -7,6 +7,8 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject } from './projects-world';
 import { uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const boxOf = (page: Page): Locator => page.getByRole('textbox', { name: /^Message / });
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 const replyOf = (page: Page): Locator =>

@@ -18,6 +18,8 @@ import { Value } from '@sinclair/typebox/value';
 import { expect, test, workspaceFor } from './fixtures';
 import { navLink, openNav, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 interface Recorded {
   readonly title: string;
   readonly body: string;
@@ -457,6 +459,7 @@ test.describe('a tab in the background', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     await recordNotices(page);
     const here = await room({ members: ['dogancan', 'carol'] });
@@ -493,7 +496,7 @@ test.describe('a tab in the background', () => {
       window.elsewhere = true;
       window.dispatchEvent(new Event('blur'));
     });
-    await api('carol').say(there.id, `@dogancan please look at ${there.name}`);
+    await api('carol').say(there.id, `@${tenant.usernames.dogancan} please look at ${there.name}`);
 
     const told = (): Promise<Recorded[]> =>
       page.evaluate(() =>

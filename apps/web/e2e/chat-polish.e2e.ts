@@ -5,6 +5,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { rowWith, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 const PHONE = { width: 390, height: 844 } as const;
 const PARAGRAPH = Array.from({ length: 12 }, () => 'a long paragraph that has to wrap').join(' ');
 

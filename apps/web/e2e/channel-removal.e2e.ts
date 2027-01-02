@@ -6,6 +6,8 @@
 import { expect, test } from './fixtures';
 import { navLink } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 test('an owner removes Alice from a private channel; her sidebar loses it live, and the page she reads says why @look', async ({
   page,
   signIn,

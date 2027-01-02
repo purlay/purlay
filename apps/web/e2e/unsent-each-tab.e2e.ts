@@ -7,6 +7,8 @@ import { messageId } from '@purlay/types';
 import { expect, test, workspaceFor } from './fixtures';
 import { openNav, rowWith, wallClock } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const boxOf = (page: Page): Locator => page.getByRole('textbox', { name: /^Message / });
 const waiting = (page: Page, text: string): Locator =>
   rowWith(page, text).getByRole('button', { name: 'Retry' });

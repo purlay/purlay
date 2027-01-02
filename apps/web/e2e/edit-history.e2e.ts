@@ -5,6 +5,8 @@
  */
 import { expect, test } from './fixtures';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 test.describe('a message’s edit history', () => {
   test('opened from “edited”: what it said before, which its author removes @look', async ({
     page,

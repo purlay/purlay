@@ -2,6 +2,8 @@
 import { expect, test } from './fixtures';
 import { openNav, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 test('Shared finds files and links in conversations and follows their live source @look', async ({
   page,
   signIn,

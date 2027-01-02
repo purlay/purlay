@@ -10,6 +10,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Persona } from './fixtures';
 import { history, navLink, writeInParallel, type ApiClient, type Tenant } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 const PEOPLE: readonly Persona[] = ['dogancan', 'alice', 'bob', 'carol'];
 
 /** The scroll container of the open channel: the feed's parent. */

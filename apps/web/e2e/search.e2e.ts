@@ -9,6 +9,8 @@
 import { expect, tabTo, test } from './fixtures';
 import { railLink, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 test.describe('search', () => {
   test('finds the words in a channel the person is in, and not in one they are not @look', async ({
     page,
@@ -90,7 +92,7 @@ test.describe('search', () => {
     await signIn();
     await page.goto(`/w/${tenant.slug}/search`);
     const field = page.getByRole('searchbox', { name: 'Search messages' });
-    await field.fill(`in:#${here.name} from:@carol ${word}`);
+    await field.fill(`in:#${here.name} from:@${tenant.usernames.carol} ${word}`);
     await field.press('Enter');
     await expect(page).toHaveURL(new RegExp(`in=${here.id}`));
     await expect(page.getByText(`the rollback plan for ${word}`)).toBeVisible();

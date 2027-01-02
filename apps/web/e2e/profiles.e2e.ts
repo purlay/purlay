@@ -9,6 +9,8 @@
 import { expect, test } from './fixtures';
 import { apiAs, isNarrow, openNav, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob'], per: 'file' } });
+
 test.describe('profiles', () => {
   test('set by one person, shown to the other in their conversation at once', async ({
     page,
@@ -46,7 +48,8 @@ test.describe('profiles', () => {
     await form.getByRole('textbox', { name: 'Title' }).fill('Platform lead');
     await form.getByRole('textbox', { name: 'Status' }).fill('On call this week');
     await form.getByRole('combobox', { name: 'Time zone' }).fill('Asia/Tokyo');
-    await form.getByRole('button', { name: 'Save' }).click();
+    // Not the Save of the name, which a person of the test's own has above it (D-235).
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(form.getByRole('status')).toHaveText('Saved.');
 
     // Told by the socket, read again: no reload on Bob's side. On a wide window the time and status

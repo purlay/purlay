@@ -3,6 +3,8 @@ import type { FollowedThreadsPage, ThreadFollow } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { apiAs, type ApiClient, type Tenant } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob'], per: 'file' } });
+
 interface Space {
   readonly workspaceId: string;
   readonly slug: string;

@@ -2,6 +2,8 @@
 import { expect, test } from './fixtures';
 import { apiAs, onEngine, WEBKIT_TAB } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 const URL = 'https://docs.example/operations/shift-plan#handover';
 const card = {
   title: 'Üretim ve sevkiyat planı <script>alert(1)</script>',

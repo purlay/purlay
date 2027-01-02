@@ -8,6 +8,8 @@ import { navLink, openNav, shellReady, skipReleaseNotes, wallClock } from './sup
 import type { ChannelList } from '@purlay/types';
 import type { Locator, Request } from '@playwright/test';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 test('a rename shows in another person’s sidebar and header; leaving takes it off both of the leaver’s tabs @look', async ({
   page,
   signIn,
@@ -261,7 +263,7 @@ test('an admin restores an archived channel from General, and it is back in a me
   room,
   api,
   asPerson,
-  world,
+  tenant,
   expectNoAxe,
 }) => {
   const made = await room({ members: ['dogancan', 'alice'] });
@@ -279,7 +281,7 @@ test('an admin restores an archived channel from General, and it is back in a me
   ).toHaveCount(0);
 
   await signIn();
-  await page.goto(`/w/${world.workspace.slug}/settings/general`);
+  await page.goto(`/w/${tenant.slug}/settings/general`);
   const card = page.getByRole('region', { name: 'Archived channels' });
   const row = card.getByRole('listitem').filter({ hasText: `#${made.name},` });
   await expect(row).toBeVisible();

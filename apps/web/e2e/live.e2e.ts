@@ -12,6 +12,8 @@ import { Value } from '@sinclair/typebox/value';
 import { expect, test } from './fixtures';
 import { navLink, rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 const composer = (page: Page, name: string): Locator =>
   page.getByRole('textbox', { name: `Message ${name}` });
 
@@ -160,6 +162,7 @@ test.describe('a message', () => {
     room,
     asPerson,
     api,
+    tenant,
   }) => {
     const made = await room({ messages: [{ by: 'dogancan', text: 'a room for two' }] });
     await signIn();
@@ -172,7 +175,7 @@ test.describe('a message', () => {
     await expect(await navLink(alice, made.name)).toBeVisible();
     expect(await api('alice').channelState(made.id)).toMatchObject({ unreadCount: 1 });
 
-    await composer(page, made.name).fill('@alice could you look at this');
+    await composer(page, made.name).fill(`@${tenant.usernames.alice} could you look at this`);
     await composer(page, made.name).press('Enter');
     const link = await navLink(alice, made.name);
     // The server first (it is the truth the page is told), then the page.
@@ -255,6 +258,7 @@ test.describe('a thread', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     const made = await room({ members: ['dogancan', 'alice', 'bob'] });
     const alice = api('alice');
@@ -267,7 +271,7 @@ test.describe('a thread', () => {
 
     // The questions view, in a second tab of the same person: the room's question is listed.
     const questions = await page.context().newPage();
-    await questions.goto(`/w/acme-eng/questions`);
+    await questions.goto(`/w/${tenant.slug}/questions`);
     await expect(questions.getByText(question)).toBeVisible();
 
     await alice.resolve(root.id);

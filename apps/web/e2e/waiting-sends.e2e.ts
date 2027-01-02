@@ -11,6 +11,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { navLink, rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 /** A 2×2 PNG: small, and a real image the API decodes. */
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==',

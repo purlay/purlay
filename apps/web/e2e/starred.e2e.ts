@@ -7,6 +7,8 @@
 import { expect, test } from './fixtures';
 import { apiAs, isNarrow, openNav, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
+
 test.describe('starred channels', () => {
   test('starred in one tab, kept above the rest there and in the other', async ({
     page,

@@ -1,6 +1,8 @@
 import { expect, test } from './fixtures';
 import type { Message, SetKnowledgeRequest } from '@purlay/types';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 test('a question is tracked before its first reply, keeps its decision, and forgets a removed answer @look', async ({
   page,
   signIn,

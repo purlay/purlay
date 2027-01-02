@@ -7,7 +7,20 @@
  * a page's are; the screens that show her workspaces take no screenshot.
  */
 import { expect, test } from './fixtures';
-import { apiAs, openNav, openSettings, openWorkspace } from './support';
+import { apiAs, openNav, openSettings, openWorkspace, type Tenant } from './support';
+
+test.use({ ownPeople: { others: ['alice', 'bob'], per: 'file' } });
+
+/** A narrow window's front door is waited for by its feed (`openWorkspace`), and a new workspace's #general has none yet. */
+const sayInGeneral = async (tenant: Tenant): Promise<void> => {
+  const owner = apiAs(tenant, 'dogancan');
+  const channels = await owner.get<{ id: string; name: string | null }[]>(
+    `/api/workspaces/${tenant.workspaceId}/channels`,
+  );
+  const general = channels.find((channel) => channel.name === 'general');
+  if (general === undefined) throw new Error('the workspace has no #general');
+  await owner.say(general.id, 'the doors are open');
+};
 
 test.describe('an invitation', () => {
   test('opened signed out, survives signing in, and joins the workspace it names', async ({
@@ -67,6 +80,7 @@ test.describe('an invitation', () => {
     tenant,
     asPerson,
   }) => {
+    await sayInGeneral(tenant);
     await signIn();
     await openWorkspace(page, tenant.slug);
     // Behind the navigation's toggle at a narrow width, in place at a wide one.
@@ -121,6 +135,7 @@ test.describe('an invitation', () => {
         },
       });
     });
+    await sayInGeneral(tenant);
     await signIn();
     await openWorkspace(page, tenant.slug);
     await openNav(page);

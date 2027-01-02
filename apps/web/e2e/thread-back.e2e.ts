@@ -7,6 +7,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Persona, type Room } from './fixtures';
 import { history, shellReady, writeInParallel, type ApiClient } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 const PHONE = { width: 390, height: 844 };
 const WIDE = { width: 1280, height: 800 };
 
@@ -216,11 +218,19 @@ test.describe('a thread that covers the channel', () => {
     ['the inbox', 'inbox'],
     ['Search', 'search'],
   ] as const) {
-    test(`opened from ${door}, one Back is back there`, async ({ page, signIn, room, api }) => {
+    test(`opened from ${door}, one Back is back there`, async ({
+      page,
+      signIn,
+      room,
+      api,
+      tenant,
+    }) => {
       const made = await twoQuestions(room, api);
       await api('dogancan').put(`/api/messages/${made.first.id}/follow`, { following: true });
       const words = `word for you in ${made.name}`;
-      await api('bob').say(made.id, `@dogancan ${words}`, { parentId: made.first.id });
+      await api('bob').say(made.id, `@${tenant.usernames.dogancan} ${words}`, {
+        parentId: made.first.id,
+      });
       await signIn();
       const query = screen === 'search' ? `?q=${encodeURIComponent(words)}` : '';
       await page.goto(`${made.path.replace(/\/c\/.*$/, '')}/${screen}${query}`);

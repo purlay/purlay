@@ -5,6 +5,8 @@
 import { expect, test } from './fixtures';
 import { shellReady, wallClock } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const NO_DEEP_WORK = /Deep Work until/;
 
 test('Deep Work started after the page read the person and before its socket opened shows without a reload', async ({

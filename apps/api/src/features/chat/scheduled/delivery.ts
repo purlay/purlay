@@ -204,7 +204,10 @@ const failMissed = async (transaction: ChatTx, clock: Clock, id: string): Promis
  * The row as it was listed, taken behind its workspace's gate, and the workspace asked again after: a suspension may have come
  * since the listing (D-569).
  */
-const claimDue = async (transaction: ChatTx, due: DueMessage) => {
+const claimDue = async (
+  transaction: ChatTx,
+  due: DueMessage,
+): Promise<(ScheduledRow & { readonly missed: boolean }) | undefined> => {
   // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
   const row = await throughGate(
     transaction,

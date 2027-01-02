@@ -392,7 +392,7 @@ describe('integration: the message reminders of a suspended workspace (D-569)', 
   const overASuspension = async (
     ending: 'runs out' | 'is revoked' | 'is gone' | 'was a company’s',
     meanwhile?: (world: Awaited<ReturnType<typeof setup>>) => Promise<void>,
-  ) => {
+  ): Promise<{ readonly told: number; readonly kept: number }> => {
     const world = await armed();
     const { sessionId } = await aSession(cloned.db, clock, world.user);
     await cloned.db

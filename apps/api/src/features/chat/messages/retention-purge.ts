@@ -116,7 +116,7 @@ const stillRetainable = async (
   now: Date,
   workspaceId: string,
 ): Promise<boolean> => {
-  const ask = async (gate: RawBuilder<boolean>) =>
+  const ask = async (gate: RawBuilder<boolean>): Promise<{ readonly id: string } | undefined> =>
     await transaction
       .selectFrom('workspaces')
       .select('id')

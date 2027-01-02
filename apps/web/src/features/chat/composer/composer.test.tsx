@@ -2987,6 +2987,15 @@ describe('attaching files (D-109, #370)', () => {
       },
     ],
     [
+      'in a suspended workspace',
+      new ApiError(403, 'WORKSPACE_SUSPENDED', 'suspended'),
+      {
+        en: 'The administrator of this server has suspended this workspace.',
+        tr: 'Bu çalışma alanını sunucu yöneticisi askıya aldı.',
+        retry: false,
+      },
+    ],
+    [
       'a missing upload length',
       new ApiError(411, 'LENGTH_REQUIRED', 'length required'),
       { en: 'Didn’t upload', tr: 'Yüklenmedi', retry: true },

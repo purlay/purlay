@@ -16,6 +16,7 @@ import { enqueuePush } from '../../../modules/push/notices';
 import type { PushSender } from '../../../modules/push/sender';
 import {
   sourceEndedByTimeAlone,
+  sourceNotEnded,
   withinDeferredSource,
   type WorkspaceAccessLifetime,
 } from '../../../platform/tenancy';
@@ -52,11 +53,7 @@ const notOfAnEndedGuestStillKept = (now: Date): RawBuilder<boolean> => sql<boole
  * deleted either. Its person still has it in their list, and setting it again binds the session they are in.
  */
 const notLeftUntold = (): RawBuilder<boolean> => sql<boolean>`(
-  message_reminders.source_session_id is null
-  or exists (
-    select 1 from sessions
-    where sessions.id = message_reminders.source_session_id and sessions.revoked_at is null
-  )
+  ${sourceNotEnded(sql.ref('message_reminders.source_session_id'))}
   or not ${inWorkspaceThat(
     REMINDER_WORKSPACE,
     liftedAfter(sql.ref('message_reminders.remind_at'), 'workspaces'),

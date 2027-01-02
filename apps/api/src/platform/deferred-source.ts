@@ -1,5 +1,5 @@
 /** Persisted native provenance is retained through jobs; background work never borrows an ambient user. */
-import { isTransaction, sql, type Executor } from '@purlay/db';
+import { isTransaction, sql, type Executor, type RawBuilder } from '@purlay/db';
 import type { Clock } from './clock';
 import { companySessionAllowsWorkspace } from './company-session';
 import { AppError } from './errors';
@@ -14,6 +14,14 @@ export interface DeferredSourceDependencies {
   readonly clock: Clock;
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
 }
+/**
+ * For a listing: no source was kept, or its session is there and nobody revoked it. Whether it may still act is asked where
+ * the row is acted on (`withinDeferredSource`).
+ */
+export const sourceNotEnded = (sessionId: RawBuilder<unknown>): RawBuilder<boolean> =>
+  sql<boolean>`(${sessionId} is null
+    or exists (select 1 from sessions where sessions.id = ${sessionId} and sessions.revoked_at is null))`;
+
 /**
  * Whether a source that was refused ran out by time alone: its row is still there, nobody ended it, and no company's word
  * stood behind it. A sign-out deletes the row, and so does the hourly sweep of the expired: then nothing tells the two apart,

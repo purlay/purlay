@@ -10,10 +10,18 @@
  * `inWorkspace` does it for a worker, the delivery for a consumer.
  */
 import type { Static } from '@sinclair/typebox';
-import { workspaceGate, type Executor, type Transaction } from '@purlay/db';
+import {
+  sql,
+  workspaceGate,
+  workspaceGateTried,
+  type Executor,
+  type RawBuilder,
+  type Transaction,
+} from '@purlay/db';
 import type { FactDeclaration } from '@purlay/types';
 import { publishFact } from '../outbox';
 import { atomicallyOn } from '../transactions';
+import { openWorkspace } from '../workspace-standing';
 import { assertTurn } from '../workspace-turn';
 import type { SharedFactContext } from './fact-publisher';
 import type { NotificationSink, TurnNotice, WrittenNotice } from './notification-sink';
@@ -102,19 +110,39 @@ export const noSeams: ModuleSeams = {
 };
 
 /**
+ * Takes the workspace's gate and says whether it still stands open: it was listed before the visit, and may have been suspended
+ * since (D-569). One statement where nobody has the gate alone, as the gate by itself was; where somebody has, it is waited for
+ * and the question asked after it (`throughGate` of `modules/auth/person-locks`, which the platform cannot import).
+ */
+const openBehindGate = async (transaction: Transaction, workspaceId: string): Promise<boolean> => {
+  const ask = async (gate: RawBuilder<boolean>): Promise<boolean> =>
+    (await transaction
+      .selectFrom('workspaces')
+      .select('id')
+      .where('id', '=', workspaceId)
+      .where(openWorkspace())
+      .where(gate)
+      .executeTakeFirst()) !== undefined;
+  if (await ask(workspaceGateTried(workspaceId))) return true;
+  await workspaceGate(workspaceId, 'with others').execute(transaction);
+  return await ask(sql<boolean>`true`);
+};
+
+/**
  * Runs `work` in one transaction of `database` for the workspace of `turn`, behind its gate as everybody at work there
  * (`workspace-gate.ts` of the database package), with the module's seam over it, and announces the notices it wrote once that transaction has committed (and not at all if it did not).
+ * Where the workspace is no longer open, `work` is not run and the answer is `undefined`.
  */
 export const inWorkspace = async <T>(
   seams: ModuleSeams,
   database: Executor,
   turn: WorkspaceScope,
   work: (transaction: Transaction, seam: WorkspaceSeam) => Promise<T>,
-): Promise<T> => {
+): Promise<T | undefined> => {
   let told: readonly WrittenNotice[] = [];
   const result = await atomicallyOn(database)(async (transaction) => {
     const bound = seams.bind(transaction, turn);
-    await workspaceGate(turn.workspaceId, 'with others').execute(transaction);
+    if (!(await openBehindGate(transaction, turn.workspaceId))) return undefined;
     const done = await work(transaction, bound.seam);
     told = bound.written();
     return done;

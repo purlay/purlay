@@ -80,16 +80,25 @@ export const WORKERS: Readonly<Record<string, Door>> = {
     test: 'an urgent message of a suspended workspace is not repeated, another workspace’s is',
     in: 'apps/api/src/features/chat/notifications/urgent-repeats.integration.test.ts',
   },
-  'make:repeats': byItsCondition('no item is made'),
-  'deliver:item-reminders': {
-    owed: 'piece 3',
-    what: '`tellBatch` asks again: a suspension after the listing uses the reminder up',
+  'make:repeats': {
+    test: 'nothing is made in a workspace suspended between the listing and its visit, and after 31 days one item is, not 31',
+    in: 'apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts',
   },
-  'check:dates': { owed: 'piece 3', what: '`inWorkspace` asks again, after the listing' },
-  'return:later': { owed: 'piece 3', what: '`inWorkspace` asks again, after the listing' },
+  'deliver:item-reminders': {
+    test: 'a workspace suspended between the listing and its visit keeps its reminder, another’s is told, and it is once lifted',
+    in: 'apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts',
+  },
+  'check:dates': {
+    test: 'a workspace suspended between the listing and its visit gets no health line, another does, and it does once lifted',
+    in: 'apps/api/src/features/projects/http/date-check-worker.integration.test.ts',
+  },
+  'return:later': {
+    test: 'an idea of a workspace suspended between the listing and its visit does not come back, another’s does, and it does once lifted',
+    in: 'apps/api/src/features/projects/http/idea-return-worker.integration.test.ts',
+  },
   'sweep:github-operations': {
-    owed: 'piece 3',
-    what: '`inWorkspace` asks again, after the listing',
+    test: 'nothing of a workspace suspended between the listing and its visit is swept, another’s is, and it is once lifted',
+    in: 'apps/api/src/features/projects/http/github-operations-sweep-worker.integration.test.ts',
   },
   'index:shared-links': { goesOn: 'an index, which tells nobody' },
   'outbox:consume': { goesOn: 'facts expire, and the other module would stay wrong' },

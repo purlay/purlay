@@ -21,6 +21,8 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
+import { composition } from '../../../composition';
+import { markLifted, suspendedOnceListed } from '../../../testing/suspension-world';
 import {
   WORK_ITEMS_PER_PROJECT_MAX,
   addDays,
@@ -995,5 +997,30 @@ describe('integration: what a pass costs', () => {
     expect(await made()).toBe(first + REPEATS_PER_VISIT_MAX);
     await passAt(cloned.db, '2026-09-10T09:02:00.000Z');
     expect(await made()).toBe(REPEATS_PER_VISIT_MAX + 6);
+  });
+});
+
+describe('integration: items that repeat in a suspended workspace (D-569)', () => {
+  test('nothing is made in a workspace suspended between the listing and its visit, and after 31 days one item is, not 31', async () => {
+    const closed = await aWorld(cloned.db);
+    const open = await aWorld(cloned.db);
+    const repeats = [await setToRepeat(closed), await setToRepeat(open)] as const;
+    const due = '2026-09-10T00:00:30.000Z';
+    const before = await repeatNow(cloned.db, repeats[0].id);
+    const entitledFor = suspendedOnceListed(
+      composition.entitledFor,
+      closed.workspaceId,
+      new Date(due),
+    );
+    expect(await passAt(cloned.db, due, { entitledFor })).toMatchObject(quietly);
+    expect(await madeBy(cloned.db, repeats[0].id)).toEqual([]);
+    // Nothing is written on it either: no refusal, and its day stands.
+    expect(await repeatNow(cloned.db, repeats[0].id)).toEqual(before);
+    expect(await daysMade(cloned.db, repeats[1].id)).toEqual(['2026-09-10']);
+
+    const later = '2026-10-11T00:00:30.000Z';
+    await markLifted(cloned.db, closed.workspaceId, new Date(later));
+    expect(await passAt(cloned.db, later)).toMatchObject(quietly);
+    expect(await daysMade(cloned.db, repeats[0].id)).toHaveLength(1);
   });
 });

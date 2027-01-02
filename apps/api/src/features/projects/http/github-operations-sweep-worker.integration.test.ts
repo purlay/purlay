@@ -7,6 +7,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
+import { markLifted, suspendedOnceListed } from '../../../testing/suspension-world';
 import type { ProjectDetail } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
@@ -107,14 +108,18 @@ const attemptsIn = async (db: Executor, workspaceId: string): Promise<number> =>
 };
 
 /** One whole pass of the loop, as the build starts it. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+const runOnce = async (
+  db: Executor,
+  clock: Clock,
+  entitledFor = composition.entitledFor,
+): Promise<readonly unknown[]> =>
   await runOnePass(sweep(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
     bus,
     portsFor: composition.portsFor,
-    entitledFor: composition.entitledFor,
+    entitledFor,
   });
 
 describe('integration: the sweep of the attempts to open a GitHub issue, as the build runs it', () => {
@@ -143,6 +148,27 @@ describe('integration: the sweep of the attempts to open a GitHub issue, as the 
       clock.advance(2 * DAY_MS);
       expect(await runOnce(db, clock)).toEqual([]);
       expect(await attemptsIn(db, granted.workspaceId)).toBe(0);
+    });
+  });
+});
+
+describe('integration: the sweep of GitHub attempts and a suspended workspace (D-569)', () => {
+  test('nothing of a workspace suspended between the listing and its visit is swept, another’s is, and it is once lifted', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock();
+      const ada = await aSignedInUser(db, clock, 'ada');
+      const closed = await aWorkspaceWithAnItem(db, clock, ada);
+      const open = await aWorkspaceWithAnItem(db, clock, ada);
+      const old = new Date(clock.now().getTime() - (GITHUB_OPERATIONS_KEPT_DAYS + 1) * DAY_MS);
+      for (const place of [closed, open]) await someAttempts(db, place, ada.userId, 1, old);
+      const listed = suspendedOnceListed(composition.entitledFor, closed.workspaceId, clock.now());
+      expect(await runOnce(db, clock, listed)).toEqual([]);
+      expect(await attemptsIn(db, closed.workspaceId)).toBe(1);
+      expect(await attemptsIn(db, open.workspaceId)).toBe(0);
+
+      await markLifted(db, closed.workspaceId, clock.now());
+      expect(await runOnce(db, clock)).toEqual([]);
+      expect(await attemptsIn(db, closed.workspaceId)).toBe(0);
     });
   });
 });

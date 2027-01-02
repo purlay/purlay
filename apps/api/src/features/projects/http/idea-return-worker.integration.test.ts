@@ -9,6 +9,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
+import { markLifted, suspendedOnceListed } from '../../../testing/suspension-world';
 import { messageId, type IdeaChange, type IdeaDetailAnswer } from '@purlay/types';
 import { composition } from '../../../composition';
 import { RETURN_BATCH_MAX } from '../ideas/idea-return';
@@ -53,14 +54,18 @@ const returnLater = (): RunningWorker => {
 type Clock = ReturnType<typeof aMovableClock>;
 
 /** One whole pass of the loop, as the build starts it, with the build's seams. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+const runOnce = async (
+  db: Executor,
+  clock: Clock,
+  entitledFor = composition.entitledFor,
+): Promise<readonly unknown[]> =>
   await runOnePass(returnLater(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
     bus,
     portsFor: composition.portsFor,
-    entitledFor: composition.entitledFor,
+    entitledFor,
     seamsFor: seamsOfModules({
       composition,
       clock,
@@ -350,6 +355,32 @@ describe('integration: Sonra comes back on its day (return:later)', () => {
       clock.advance(15 * 24 * 60 * 60_000);
       expect(await runOnce(db, clock)).toEqual([]);
       expect(await noticesOf(db, sonra.id)).toEqual([{ recipient: mel.userId, actor: null }]);
+    });
+  });
+});
+
+describe('integration: Sonra and a suspended workspace (D-569)', () => {
+  test('an idea of a workspace suspended between the listing and its visit does not come back, another’s does, and it does once lifted', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock(new Date('2026-09-09T02:00:00.000Z'));
+      const oz = await aSignedInUser(db, clock, 'oz');
+      const mel = await aSignedInUser(db, clock, 'mel');
+      const places = [
+        await aPlace(db, clock, 'Europe/Istanbul', oz, mel),
+        await aPlace(db, clock, 'Europe/Istanbul', oz, mel),
+      ] as const;
+      const closed = await aSonra(places[0], clock, oz, mel);
+      const open = await aSonra(places[1], clock, oz, mel);
+      const workspaceId = places[0].ideas.split('/')[3] ?? '';
+      clock.advance(21 * 24 * 60 * 60_000);
+      const listed = suspendedOnceListed(composition.entitledFor, workspaceId, clock.now());
+      expect(await runOnce(db, clock, listed)).toEqual([]);
+      expect(await returnedLinesOf(db, closed.id)).toEqual([]);
+      expect(await returnedLinesOf(db, open.id)).toHaveLength(1);
+
+      await markLifted(db, workspaceId, clock.now());
+      expect(await runOnce(db, clock)).toEqual([]);
+      expect(await returnedLinesOf(db, closed.id)).toHaveLength(1);
     });
   });
 });

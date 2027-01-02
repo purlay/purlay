@@ -7,6 +7,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { markLifted, suspendedOnceListed } from '../../../testing/suspension-world';
 import type { ProjectDetail } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
@@ -84,14 +85,18 @@ const aWorkspaceWithAnItemDue = async (
 };
 
 /** One whole pass of the loop, as the build starts it. */
-const runOnce = async (db: Executor, clock: Clock): Promise<readonly unknown[]> =>
+const runOnce = async (
+  db: Executor,
+  clock: Clock,
+  entitledFor = composition.entitledFor,
+): Promise<readonly unknown[]> =>
   await runOnePass(dateCheck(), {
     database: db,
     clock,
     log: aRecordingLogger().log,
     bus,
     portsFor: composition.portsFor,
-    entitledFor: composition.entitledFor,
+    entitledFor,
   });
 
 const healthLinesOf = async (
@@ -154,6 +159,26 @@ describe('integration: the date check projects runs in the background', () => {
       expect(await runOnce(db, clock)).toEqual([]);
       expect(await healthLinesOf(db, granted.projectId)).toHaveLength(1);
       expect(await healthLinesOf(db, lost.projectId)).toEqual([]);
+    });
+  });
+});
+
+describe('integration: the date check and a suspended workspace (D-569)', () => {
+  test('a workspace suspended between the listing and its visit gets no health line, another does, and it does once lifted', async () => {
+    await withRollback(async (db) => {
+      const clock = aMovableClock();
+      const ada = await aSignedInUser(db, clock, 'ada');
+      const closed = await aWorkspaceWithAnItemDue(db, clock, ada, '2026-09-09');
+      const open = await aWorkspaceWithAnItemDue(db, clock, ada, '2026-09-09');
+      clock.advance(DAY_MS);
+      const listed = suspendedOnceListed(composition.entitledFor, closed.workspaceId, clock.now());
+      expect(await runOnce(db, clock, listed)).toEqual([]);
+      expect(await healthLinesOf(db, closed.projectId)).toEqual([]);
+      expect(await healthLinesOf(db, open.projectId)).toHaveLength(1);
+
+      await markLifted(db, closed.workspaceId, clock.now());
+      expect(await runOnce(db, clock)).toEqual([]);
+      expect(await healthLinesOf(db, closed.projectId)).toHaveLength(1);
     });
   });
 });

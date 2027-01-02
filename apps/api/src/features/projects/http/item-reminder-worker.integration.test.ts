@@ -21,6 +21,8 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
+import { composition } from '../../../composition';
+import { markLifted, suspendedOnceListed } from '../../../testing/suspension-world';
 import type { ItemReminders } from '@purlay/types';
 import type { PushWork } from '../../../platform/push-work';
 import { noSeam, noSeams, type ModuleSeams } from '../../../platform/ports/module-seams';
@@ -575,5 +577,28 @@ describe('integration: what telling costs and hands on', () => {
     const one = await statementsFor(1);
     expect(await statementsFor(150)).toBe(one);
     expect(await toldOf(world)).toHaveLength(151);
+  });
+});
+
+describe('integration: item reminders of a suspended workspace (D-569)', () => {
+  test('a workspace suspended between the listing and its visit keeps its reminder, another’s is told, and it is once lifted', async () => {
+    const closed = await aWorld(cloned.db);
+    const open = await aWorld(cloned.db);
+    for (const world of [closed, open])
+      await remind(world, await anItem(world, 'Rapor'), { remindAt: inHours(1) });
+    const entitledFor = suspendedOnceListed(
+      composition.entitledFor,
+      closed.workspaceId,
+      new Date(inHours(1)),
+    );
+    expect(await passAt(cloned.db, inHours(1), { entitledFor })).toMatchObject(quietly);
+    expect(await toldOf(closed)).toEqual([]);
+    expect(await kept(cloned.db, closed)).toHaveLength(1);
+    expect(await toldOf(open)).toHaveLength(1);
+
+    await markLifted(cloned.db, closed.workspaceId, new Date(inHours(2)));
+    await pass(inHours(2));
+    expect(await toldOf(closed)).toHaveLength(1);
+    expect(await kept(cloned.db, closed)).toEqual([]);
   });
 });

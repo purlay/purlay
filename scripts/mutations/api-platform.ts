@@ -3015,6 +3015,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/migrate-on-start.integration.test.ts'],
   },
   {
+    id: 'worker-visits-a-suspended-workspace',
+    why: 'a workspace suspended after the listing is worked in all the same: things are made, told and swept there',
+    file: 'apps/api/src/platform/ports/module-seams.ts',
+    find: '  return await ask(sql<boolean>`true`);\n',
+    replace: '  return true;\n',
+    tests: ['apps/api/src/modules/inbox/module-seams.integration.test.ts'],
+  },
+  {
     id: 'workspace-access-company-guest-exemption-lost',
     why: 'Restricted guests retain independent provider choice while obeying the same MFA/time limits.',
     file: 'apps/api/src/platform/workspace-access.ts',

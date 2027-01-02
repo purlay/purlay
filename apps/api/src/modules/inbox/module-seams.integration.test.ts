@@ -20,6 +20,7 @@ import { createMetricsRegistry } from '../../platform/metrics';
 import { aMovableClock, aRecordingLogger, NOW } from '../../testing/doubles';
 import { NOTE_CREATED, NOTES, WIKI, aPublishWorld, aWorkspaceRow } from '../../testing/facts';
 import { aRoom } from '../../testing/rooms';
+import { markLifted, markSuspended } from '../../testing/suspension-world';
 import { aUserRow } from '../../testing/users';
 import { claimDue, deliver } from '../../platform/outbox-drain';
 import { FACT_CHAIN_DEPTH_MAX, factRoutingOf } from '../../platform/outbox';
@@ -148,6 +149,23 @@ describe('integration: a worker’s visit tells the build something', () => {
     expect(announced.map((batch) => batch.length)).toEqual([1]);
   });
 
+  test('a workspace that was closed since it was listed is not visited: the work is not run and nothing is told', async () => {
+    const room = await aRoom(cloned.db, ['alice']);
+    const turn = mintTurn({ workspaceId: room.workspaceId, modules: null });
+    await markSuspended(cloned.db, room.workspaceId, NOW);
+    const announced: WrittenNotice[][] = [];
+    let ran = false;
+    const visit = async (): Promise<unknown> =>
+      await inWorkspace(seamsOf('wiki', announced), cloned.db, turn, () => {
+        ran = true;
+        return Promise.resolve('done');
+      });
+    expect(await visit()).toBeUndefined();
+    expect({ ran, told: announced.flat() }).toEqual({ ran: false, told: [] });
+    await markLifted(cloned.db, room.workspaceId, NOW);
+    expect(await visit()).toBe('done');
+  });
+
   test('a notice that names the person whose act it tells of has them as its actor, and is not written for them', async () => {
     const room = await aRoom(cloned.db, ['alice', 'bob']);
     const alice = room.members['alice']?.userId ?? '';
@@ -157,7 +175,7 @@ describe('integration: a worker’s visit tells the build something', () => {
       await seam.notify({ ...notice(bob), actorId: alice }),
       await seam.notify({ ...notice(alice), actorId: alice }),
     ]);
-    expect(told.map((written) => written?.recipientId)).toEqual([bob, undefined]);
+    expect(told?.map((written) => written?.recipientId)).toEqual([bob, undefined]);
     expect(await inboxOf(room.workspaceId)).toEqual([
       { user_id: bob, actor_id: alice, module: 'wiki' },
     ]);
@@ -208,7 +226,7 @@ describe('integration: a worker’s visit tells the build something', () => {
         return written;
       },
     );
-    expect(told.map((written) => written.recipientId).sort()).toEqual([bob, carol].sort());
+    expect(told?.map((written) => written.recipientId).sort()).toEqual([bob, carol].sort());
     expect(await inboxOf(room.workspaceId)).toHaveLength(2);
     expect(await inboxOf(room.workspaceId)).toContainEqual({
       user_id: carol,
@@ -387,7 +405,8 @@ describe('integration: a worker’s visit tells the build something', () => {
   });
 
   test('a process with no seams refuses every call', async () => {
-    const turn = mintTurn({ workspaceId: NOTHING, modules: null });
+    const room = await aRoom(cloned.db, ['alice']);
+    const turn = mintTurn({ workspaceId: room.workspaceId, modules: null });
     const refused = await inWorkspace(
       noSeams,
       cloned.db,

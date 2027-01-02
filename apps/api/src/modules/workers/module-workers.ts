@@ -90,7 +90,7 @@ export interface WorkerContext {
   readonly inWorkspace: <T>(
     turn: WorkspaceScope,
     work: (transaction: Transaction, seam: WorkspaceSeam) => Promise<T>,
-  ) => Promise<T>;
+  ) => Promise<T | undefined>;
   /** The workspaces the module may act for now (D-289): for a loop that acts for workspaces, `perWorkspaceWorker` walks them. */
   readonly entitled: EntitledWorkspaces;
   /** Where the process has Web Push on. */

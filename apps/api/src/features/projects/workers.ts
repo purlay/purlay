@@ -85,11 +85,12 @@ export const projectsWorkers: readonly ModuleWorker[] = [
     work: perWorkspaceWorker(async (workspace, { clock, inWorkspace }) => {
       let returned = RETURN_BATCH_MAX;
       while (returned === RETURN_BATCH_MAX)
-        returned = await inWorkspace(
-          workspace,
-          async (transaction, seam) =>
-            await returnLaterIdeas(transaction, clock, seam, workspace.workspaceId),
-        );
+        returned =
+          (await inWorkspace(
+            workspace,
+            async (transaction, seam) =>
+              await returnLaterIdeas(transaction, clock, seam, workspace.workspaceId),
+          )) ?? 0;
     }),
   },
   {
@@ -99,11 +100,12 @@ export const projectsWorkers: readonly ModuleWorker[] = [
     work: perWorkspaceWorker(async (workspace, { clock, inWorkspace }) => {
       let swept = GITHUB_OPERATIONS_SWEEP_BATCH;
       while (swept === GITHUB_OPERATIONS_SWEEP_BATCH)
-        swept = await inWorkspace(
-          workspace,
-          async (transaction) =>
-            await sweepGitHubOperations(transaction, clock, workspace.workspaceId),
-        );
+        swept =
+          (await inWorkspace(
+            workspace,
+            async (transaction) =>
+              await sweepGitHubOperations(transaction, clock, workspace.workspaceId),
+          )) ?? 0;
     }),
   },
 ];

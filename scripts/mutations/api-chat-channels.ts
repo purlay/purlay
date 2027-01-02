@@ -339,8 +339,8 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     id: 'channel-restore-tells-a-stranger',
     why: 'a stranger who names an archived channel of another workspace is told the workspace, not the channel (D-232)',
     file: 'apps/api/src/features/chat/channels/settings.ts',
-    find: "      throw error instanceof AppError && error.body.code === 'WORKSPACE_NOT_FOUND'\n",
-    replace: "      throw error instanceof AppError && error.body.code === 'NO_SUCH_CODE'\n",
+    find: '      throw refusesTheWorkspace(error) ? channelNotFound() : error;\n',
+    replace: '      throw error;\n',
     // The channel's own file catches it; the sixteen parts of the cross-tenant suite as well ran past the limit (#1838).
     tests: ['apps/api/src/ingress/http/channel-settings.integration.test.ts'],
   },
@@ -409,6 +409,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/channels/company-delivery.ts',
     find: '            return await inChannel(frame.data.channelId);',
     replace: '            return frame;',
+    tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
+  },
+  {
+    id: 'company-event-fails-where-its-channel-went',
+    why: 'a workspace suspended while a frame is weighed for a company session makes the delivery fail (D-569)',
+    file: 'apps/api/src/features/chat/channels/company-delivery.ts',
+    find: "error.body.code === 'CHANNEL_NOT_FOUND'",
+    replace: "error.body.code === 'MESSAGE_NOT_FOUND'",
     tests: ['apps/api/src/ingress/ws/company-delivery.integration.test.ts'],
   },
   {

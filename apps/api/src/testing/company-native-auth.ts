@@ -16,13 +16,35 @@ import {
   listCompanyConnections,
   setCompanyConnectionEnabled,
 } from '../modules/workspaces/identity/connections';
+
+/** What a test does between the provider's answer and what the server makes of it, once. */
+interface Network {
+  afterToken?: () => Promise<void>;
+}
+
+/** The provider's requests, with what the test put between. */
+export const throughNetwork =
+  (
+    idp: Pick<Awaited<ReturnType<typeof anOidcStub>>, 'fetch'>,
+    network: Network,
+  ): Awaited<ReturnType<typeof anOidcStub>>['fetch'] =>
+  async (...args) => {
+    const response = await idp.fetch(...args);
+    if (args[0].endsWith('/token') && network.afterToken !== undefined) {
+      const perform = network.afterToken;
+      delete network.afterToken;
+      await perform();
+    }
+    return response;
+  };
+
 export const setupCompanyNative = async (
   database: Executor,
 ): Promise<{
   readonly fixture: Awaited<ReturnType<typeof companyIdentityFixture>>;
   readonly idp: Awaited<ReturnType<typeof anOidcStub>>;
   readonly auth: ReturnType<typeof aTestAuth>;
-  readonly network: { afterToken?: () => Promise<void> };
+  readonly network: Network;
   readonly connection: Awaited<ReturnType<typeof createCompanyConnection>>;
   readonly ownerCookie: string;
   readonly memberCookie: string;
@@ -37,20 +59,15 @@ export const setupCompanyNative = async (
     sub: 'company-administrator',
     email: 'provider-admin@example.test',
   });
-  const network: { afterToken?: () => Promise<void> } = {};
+  const network: Network = {};
+  const fetch = throughNetwork(idp, network);
   const auth = aTestAuth(database, {
     clock: systemClock,
     companyIdentity: {
       cipher: fixture.dependencies.cipher,
       fetch: async (...args) => {
         expect(heldTransaction()).toBeUndefined();
-        const response = await idp.fetch(...args);
-        if (args[0].endsWith('/token') && network.afterToken !== undefined) {
-          const perform = network.afterToken;
-          delete network.afterToken;
-          await perform();
-        }
-        return response;
+        return await fetch(...args);
       },
     },
   });

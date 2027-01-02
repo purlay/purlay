@@ -713,8 +713,14 @@ an unscoped query does not compile. An assertion would be the way around it, so 
 
 **Whether the workspace stands** is asked in one file, `platform/workspace-standing.ts`, by the guard and by every
 query of its own: `openWorkspace` for those inside, `existingWorkspace` for the console and the rules about owners,
-`retainableWorkspace` for a removal by age. A test fails on a condition written by hand
-elsewhere, but for those it lists with a reason: the deletion, the purge and the console's columns. (D-568)
+`suspendedWorkspace` for what waits until a suspension is lifted, `retainableWorkspace` for a removal by age. A test fails on a
+condition written by hand elsewhere, but for those it lists with a reason: the deletion, the purge and the console's columns.
+(D-568)
+
+**A suspended workspace** is refused by the guard to everybody in it, `403 WORKSPACE_SUSPENDED` with the administrator's reason,
+read in the statement that reads the membership; to a stranger it is not there, as any other. Whoever catches the guard's refusal to
+answer something of their own asks `refusesTheWorkspace`, which knows both codes. What every job, worker, timer and frame does
+meanwhile is listed in `testing/suspension-doors.ts`, and a new one fails its test until it is decided. (D-569)
 
 **Not-found over forbidden.** Requesting another workspace's resource returns **404**, never
 403. A 403 confirms the resource exists, which is itself a leak. The guard has one refusal and

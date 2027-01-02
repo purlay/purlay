@@ -12,6 +12,8 @@ import { systemClock } from '../../platform/clock';
 import { NO_LOG, userTopic } from '../../platform/events';
 import { signInCompanyNative } from '../../testing/company-native-auth';
 import { aRoom } from '../../testing/rooms';
+import { watchStatements } from '../../testing/statement-counter';
+import { markSuspended } from '../../testing/suspension-world';
 import { inProcessEventBus } from '../../realtime/bus';
 import { createSocketHub, OUTBOUND_HIGH_WATER_MARK } from '../../realtime/hub';
 import { companyFrameProjector } from '../../features/chat/channels/company-delivery';
@@ -258,6 +260,36 @@ describe('integration: company socket authority', () => {
         signal,
       ),
     ).toBeUndefined();
+  });
+
+  test('a workspace suspended while a frame is weighed tells its company session nothing, and fails nothing', async () => {
+    const world = await signInCompanyNative(clone.db);
+    const { userId, sessionId } = world.companySession;
+    const workspaceId = world.fixture.member.context.workspaceId;
+    const channel = await clone.db
+      .selectFrom('channels')
+      .select('id')
+      .where('workspace_id', '=', workspaceId)
+      .executeTakeFirstOrThrow();
+    let closed = false;
+    // Between the question of the workspace and that of the channel.
+    const closing = watchStatements(clone.db, async (text) => {
+      if (closed || !text.includes('from "workspace_members"')) return;
+      closed = true;
+      await markSuspended(clone.db, workspaceId, systemClock.now());
+    });
+    const typing = async (database: typeof clone.db): Promise<ServerFrame | undefined> =>
+      await companyFrameProjector(database, {
+        clock: systemClock,
+        lifetime: () => NO_SESSION_LIFETIME,
+      })(
+        { userId, sessionId, workspaceId },
+        { event: 'TYPING', data: { channelId: channel.id, userId, ttlMs: 3_000 }, ts: 1 },
+        AbortSignal.timeout(3_000),
+      );
+    expect(await typing(clone.db)).toBeDefined();
+    expect(await typing(closing)).toBeUndefined();
+    expect(closed).toBe(true);
   });
 
   test.each([

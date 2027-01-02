@@ -21,6 +21,8 @@ import {
   setupCompanyNative,
   enableCompanyNative,
   roundtripCompanyNative,
+  signInCompanyNative,
+  throughNetwork,
 } from '../../../testing/company-native-auth';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
 import { holdWorkspace } from '../../auth/person-locks';
@@ -44,11 +46,12 @@ import { admittedIds } from '../../../testing/admitted';
 import { workspaceAccessStatus } from '../security/access';
 import { companyWorkspaceMfaActor } from '../security/mfa.testing';
 import { NO_SESSION_LIFETIME } from '../../auth/session-lifetime';
+import { closedWorkspacesOf } from '../closed-workspaces';
 import { unlinkCompanyIdentity } from '../identity/bindings';
 import { listCompanyConnections, createCompanyConnection } from '../identity/connections';
 import { OIDC_STUB_CREDENTIALS } from '../../../testing/oidc-stub';
 import { AppError } from '../../../platform/errors';
-import { aKeptPassword, aUserRow } from '../../../testing/users';
+import { aKeptPassword, aUniqueSlug, aUserRow } from '../../../testing/users';
 import { blockWorkspaceAdmission } from '../provisioning/source-offboarding';
 import { tokenDigest } from '../../../platform/tokens';
 import { SCIM_CROSS_TENANT } from '../../../testing/cross-tenant';
@@ -64,6 +67,8 @@ import type { WorkspaceDirectoryDependencies } from './authority';
 import { noDepartures, recordedDepartures } from '../../../testing/departures';
 import type { AuthDependencies } from '../../auth/better-auth';
 import type { MemberDepartures } from '../member-departures';
+import { joins } from '../../../testing/handover-world';
+import { markLifted, markSuspended, REASON } from '../../../testing/suspension-world';
 import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 type AuthDirectory = NonNullable<AuthDependencies['directory']>;
@@ -101,7 +106,10 @@ const setup = async (
   };
   const auth = aTestAuth(database, {
     clock: systemClock,
-    companyIdentity: { cipher: original.fixture.dependencies.cipher, fetch: original.idp.fetch },
+    companyIdentity: {
+      cipher: original.fixture.dependencies.cipher,
+      fetch: throughNetwork(original.idp, original.network),
+    },
     // `null` leaves departures out, which the type forbids: the directory's own refusal of that is under test (D-355).
     directory:
       authDepartures === null
@@ -1200,6 +1208,78 @@ describe('integration: native directory provisioning', () => {
       ).status,
     ).toBe(302);
     expect((await roundtripCompanyNative(f.configured, body, '', true)).status).toBe(302);
+  });
+
+  test('a workspace suspended while the provider answers: nobody is signed in, nothing of a first use is kept, and the reason is not said', async () => {
+    const f = await setup();
+    const external = crypto.randomUUID();
+    const email = `suspended-${external}@company.example`;
+    expect((await call(f, 'POST', 'Users', user(external, email))).status).toBe(201);
+    const { id: userId } = await clone.db
+      .selectFrom('users')
+      .select('id')
+      .where('email', '=', email)
+      .executeTakeFirstOrThrow();
+    const { workspaceId } = f.configured.fixture.actor.context;
+    const { slug } = await clone.db
+      .selectFrom('workspaces')
+      .select('slug')
+      .where('id', '=', workspaceId)
+      .executeTakeFirstOrThrow();
+    f.configured.idp.person = { sub: external, email };
+    f.configured.network.afterToken = async (): Promise<void> => {
+      await markSuspended(clone.db, workspaceId, systemClock.now());
+    };
+    const signIn = async (): Promise<Response> =>
+      await roundtripCompanyNative(
+        f.configured,
+        { workspace: slug, connectionId: f.configured.connection.id },
+        '',
+        true,
+      );
+    const kept = async (): Promise<readonly number[]> =>
+      await Promise.all(
+        (['workspace_identity_bindings', 'accounts', 'sessions'] as const).map(
+          async (table) =>
+            (await clone.db.selectFrom(table).select('id').where('user_id', '=', userId).execute())
+              .length,
+        ),
+      );
+    const before = await kept();
+    const refused = await signIn();
+    expect(refused.status).toBe(403);
+    expect(refused.headers.getSetCookie().join()).not.toContain(`${COMPANY_SESSION_COOKIE}=`);
+    const said = await refused.text();
+    expect(said).toContain('WORKSPACE_SUSPENDED');
+    expect(said).not.toContain(REASON);
+    expect(await kept()).toEqual(before);
+    // Lifted, the first use is still to be had.
+    await markLifted(clone.db, workspaceId, systemClock.now());
+    expect((await signIn()).status).toBe(302);
+    expect(await kept()).toEqual(before.map((rows) => rows + 1));
+  });
+
+  test('a session limited to one company’s workspace is told of that one’s suspension alone', async () => {
+    const company = await signInCompanyNative(clone.db);
+    const { userId, sessionId } = company.companySession;
+    const { workspaceId } = company.fixture.member.context;
+    const other = await clone.db
+      .insertInto('workspaces')
+      .values({ name: 'Other', slug: aUniqueSlug('other') })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await joins(clone.db, other.id, userId);
+    for (const id of [workspaceId, other.id]) await markSuspended(clone.db, id, systemClock.now());
+    const told = async (session: object): Promise<readonly string[]> =>
+      await withinRequest(
+        { requestId: 'suspended', startedAt: 0, sessionId, ...session },
+        async () =>
+          (await closedWorkspacesOf(clone.db, userId)).suspendedWorkspaces
+            .map(({ workspace }) => workspace.id)
+            .sort(),
+      );
+    expect(await told({ companySession: { userId, workspaceId } })).toEqual([workspaceId]);
+    expect(await told({})).toEqual([workspaceId, other.id].sort());
   });
 
   test('native SCIM Groups project exact directory groups and source membership, and an invalid name rolls the native resource back', async () => {

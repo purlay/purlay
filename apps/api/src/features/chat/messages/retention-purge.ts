@@ -396,7 +396,7 @@ export const purgeRetention = async (
   attachments: number;
   leftBehind: number;
 }> => {
-  const workspaces = await retainingWorkspaces(dependencies.database);
+  const workspaces = await retainingWorkspaces(dependencies.database, dependencies.clock.now());
   const total = {
     workspaces: workspaces.length,
     cleared: 0,
@@ -436,13 +436,14 @@ export const purgeRetention = async (
 
 const retainingWorkspaces = async (
   database: ChatDb,
+  now: Date,
 ): Promise<readonly { readonly id: string; readonly retentionDays: number }[]> =>
   (
     await database
       .selectFrom('workspaces')
       .select(['id', 'retention_days'])
       .where('retention_days', 'is not', null)
-      .where(retainableWorkspace())
+      .where(retainableWorkspace(now))
       .orderBy('id')
       .execute()
   ).flatMap((row) =>

@@ -74,24 +74,32 @@ export const serializeServerAdministrators = async (tx: Transaction): Promise<vo
   );
 };
 
+const noLongerOne = (): AppError =>
+  new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
+
 /**
- * The administrator, as they are now, held for the change. Their session comes before their account, as everywhere
- * (`person-locks.ts`): the trail names it, and it may be ending at this moment.
+ * The session the trail will name, held: it may be ending at this moment. An act that takes a workspace takes this before it
+ * and the administrator's account after it (`person-locks.ts`).
  */
+export const holdAdministratorSession = async (tx: Transaction): Promise<void> => {
+  await serializeServerAdministrators(tx);
+  const sessionId = currentRequest()?.sessionId;
+  if (sessionId === undefined) return;
+  const session = await tx
+    .selectFrom('sessions')
+    .select('id')
+    .where('id', '=', sessionId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (session === undefined) throw noLongerOne();
+};
+
+/** The administrator, as they are now, held for the change: their session before their account, as everywhere. */
 export const lockServerAdministrator = async (
   tx: Transaction,
   admin: ServerAdminSession,
 ): Promise<void> => {
-  await serializeServerAdministrators(tx);
-  const sessionId = currentRequest()?.sessionId;
-  const signedIn =
-    sessionId === undefined ||
-    (await tx
-      .selectFrom('sessions')
-      .select('id')
-      .where('id', '=', sessionId)
-      .forKeyShare()
-      .executeTakeFirst()) !== undefined;
+  await holdAdministratorSession(tx);
   const actor = await tx
     .selectFrom('users')
     .select('id')
@@ -101,8 +109,7 @@ export const lockServerAdministrator = async (
     .where('suspended_at', 'is', null)
     .forShare()
     .executeTakeFirst();
-  if (!signedIn || actor === undefined)
-    throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
+  if (actor === undefined) throw noLongerOne();
 };
 
 /**

@@ -1,6 +1,7 @@
 # D-242. An owner deletes a workspace: gone at once, kept for a week, then erased — builds on D-9, D-26, D-27, D-140, D-141; closes #870
 
 *Amended by D-568: the condition the guard and every other door ask is written in one file.*
+*Amended by D-569: the owner of a suspended workspace cannot ask for its deletion, and can still take one back.*
 
 **Context.** Once made, a workspace could not be removed: the API reserved `DELETE /api/workspaces/:workspaceId` as
 "not built", and `workspaces.deleted_at` (0003) was honoured by the tenancy guard but written by nothing. A team that

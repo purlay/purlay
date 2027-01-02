@@ -26,6 +26,7 @@ export type FailureCode = ApiErrorCode | 'TIMEOUT' | 'UNKNOWN';
 
 /** The sentences, none of which has a placeholder — so a key is enough to say one. */
 export type FailureKey =
+  | 'failure.workspaceSuspended'
   | 'failure.network'
   | 'failure.session'
   | 'failure.reauthenticate'
@@ -238,6 +239,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.personBlocked';
     case 'CONVERSATION_UNAVAILABLE':
       return 'failure.conversationUnavailable';
+    case 'WORKSPACE_SUSPENDED':
+      return 'failure.workspaceSuspended';
     case 'FORBIDDEN':
     case 'ROUTE_NOT_FOUND':
     case 'WORKSPACE_NOT_FOUND':

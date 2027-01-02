@@ -56,8 +56,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'administrator-held-before-their-session',
     why: 'the trail names a session that a password reset has just ended, and the change answers 500 (#2600)',
     file: SERVER_ADMINISTRATOR,
-    find: '    sessionId === undefined ||\n',
-    replace: '    sessionId === undefined ||\n    tx.isTransaction ||\n',
+    find: '  if (sessionId === undefined) return;\n',
+    replace: '  if (sessionId === undefined || tx.isTransaction) return;\n',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {

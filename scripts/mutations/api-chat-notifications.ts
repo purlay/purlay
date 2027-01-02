@@ -153,6 +153,14 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
   },
   {
+    id: 'missed-mail-behind-a-suspended-workspace',
+    why: 'the oldest mentions of a suspended workspace fill every letter, and the others’ are never mailed (D-569)',
+    file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
+    find: "    .where(outsideSuspendedWorkspaces(sql.ref('notifications.workspace_id')))\n",
+    replace: '',
+    tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
+  },
+  {
     id: 'missed-mail-claim-active-bypassed',
     why: 'A live claim must hold newer due notifications.',
     file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
@@ -258,6 +266,14 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
   },
   {
+    id: 'missed-mail-lost-in-a-suspension',
+    why: 'notices chosen just before their workspace is suspended are marked as mailed, and nobody is ever told (D-569)',
+    file: 'apps/api/src/features/chat/notifications/missed-mail-standing.ts',
+    find: "error.body.code === 'WORKSPACE_SUSPENDED' ? 'held' : null",
+    replace: 'null',
+    tests: ['apps/api/src/features/chat/notifications/guest-missed-mail.integration.test.ts'],
+  },
+  {
     id: 'missed-mail-no-delay',
     why: 'a mention is mailed the moment it is written, before anybody could read it (D-240)',
     file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
@@ -314,9 +330,9 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
   {
     id: 'missed-mail-through-deep-work',
     why: 'a letter goes in Deep Work and quiet hours, which hold everything else back (D-240, D-15, D-234)',
-    file: 'apps/api/src/features/chat/notifications/missed-mail.ts',
-    find: '    } else if ((await inDeepWork(transaction, workspaceId, [userId], now)).has(userId)) {\n',
-    replace: '    } else if (false) {\n',
+    file: 'apps/api/src/features/chat/notifications/missed-mail-standing.ts',
+    find: '      (await inDeepWork(transaction, workspaceId, [userId], now)).has(userId)\n',
+    replace: '      false\n',
     tests: ['apps/api/src/features/chat/notifications/missed-mail.integration.test.ts'],
   },
   {

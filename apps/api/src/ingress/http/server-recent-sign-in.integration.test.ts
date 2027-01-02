@@ -309,6 +309,9 @@ interface Act {
 
 const reads = { because: 'it reads, and changes nothing' };
 const emergency = { because: 'it takes access away, which must not wait for anything' };
+const suspending = {
+  because: 'it closes a workspace or opens it again as it was, which must not wait for anything',
+};
 const instance = { because: 'it says what this server is or allows, and opens no account' };
 const policy = { because: 'it opens no way in' };
 const module = { because: 'it is about modules and the facts between them, not about accounts' };
@@ -349,6 +352,19 @@ const ACTS: readonly Act[] = [
     path: (s) => `/api/server/workspaces/${s.adriftId}/owner`,
     body: (s) => ({ userId: s.member.userId }),
     answers: 200,
+  },
+  {
+    route: 'POST /api/server/workspaces/:workspaceId/suspend',
+    asks: suspending,
+    path: (s) => `/api/server/workspaces/${s.adriftId}/suspend`,
+    body: () => ({ reason: 'a reason' }),
+    answers: 204,
+  },
+  {
+    route: 'POST /api/server/workspaces/:workspaceId/restore',
+    asks: suspending,
+    path: (s) => `/api/server/workspaces/${s.adriftId}/restore`,
+    answers: 204,
   },
   { route: 'POST /api/server/smtp', asks: 'smtp', body: (s) => relayOf(s.relay), answers: 200 },
   {

@@ -1,5 +1,7 @@
 # D-568. Whether a workspace stands is asked in one place — amends D-242, D-278, D-503 and D-567
 
+*Amended by D-569: the three questions differ now, with a fourth for what is suspended; the guard says why.*
+
 **Decided (2027-01-02, #2518).** Every place that reads, writes or sends something for a workspace asked `deleted_at is null` for itself: about eighty conditions, by hand, in several spellings. A door that asks for itself is not asked when what closes a workspace changes, and nothing showed which doors meant "those inside may use it" and which only "it still exists". Which is which is decided now, while a wrong choice changes nothing.
 
 **What changed.** A refactoring: no request is answered differently.

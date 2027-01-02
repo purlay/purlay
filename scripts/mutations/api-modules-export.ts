@@ -12,6 +12,14 @@ const PERSONAL_REQUESTS = 'apps/api/src/modules/export/personal-requests.ts';
 
 export const API_MODULES_EXPORT: readonly Mutation[] = [
   {
+    id: 'export-blames-its-owner-for-a-suspension',
+    why: 'an export cut off by a suspension says that whoever asked is no owner any more (D-569)',
+    file: 'apps/api/src/modules/export/requests.ts',
+    find: "    if (error instanceof AppError && error.body.code === 'WORKSPACE_NOT_FOUND') return null;\n",
+    replace: '    if (error instanceof AppError) return null;\n',
+    tests: ['apps/api/src/ingress/http/exports.integration.test.ts'],
+  },
+  {
     id: 'export-calls-a-removed-file-missing',
     why: 'a file purged since the snapshot is reported as a fault, and every export after a purge fails',
     file: 'apps/api/src/modules/export/export.ts',

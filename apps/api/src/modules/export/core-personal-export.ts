@@ -121,6 +121,13 @@ const head = [
       access_policy_epoch: 'omit',
       purge_started_at: 'omit',
       purged_at: 'omit',
+      // The server's administrator's decision and words, not the person's data (D-569).
+      suspended_at: 'omit',
+      suspended_by: 'omit',
+      suspension_reason: 'omit',
+      suspension_lifted_at: 'omit',
+      console_deletion_at: 'omit',
+      console_deletion_by: 'omit',
     },
     (_, workspaces) => ({ where: sql`id in (${workspaces})`, order: 'id' }),
   ),

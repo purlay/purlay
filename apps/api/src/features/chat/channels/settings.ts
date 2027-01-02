@@ -40,6 +40,7 @@ import {
   type ChannelContext,
 } from './guard';
 import { AppError } from '../../../platform/errors';
+import { refusesTheWorkspace } from '../../../platform/workspace-standing';
 import { refuseForbiddenWords } from '../../../platform/forbidden-words';
 import { forbiddenWordsIn } from './forbidden-words';
 import {
@@ -363,12 +364,11 @@ export const restoreChannel = async (
     .executeTakeFirst();
   if (row?.name == null || row.type === 'direct_message') throw channelNotFound();
   // Outside its workspace the channel does not exist, as the guard says of any channel: the workspace's
-  // own refusal here would tell a stranger that this id is an archived channel somewhere.
+  // own refusal here would tell a stranger that this id is an archived channel somewhere, and a suspended one's would tell
+  // a member that a private channel they are not in has it.
   const context = await requireWorkspaceMembership(executor, userId, row.workspace_id).catch(
     (error: unknown) => {
-      throw error instanceof AppError && error.body.code === 'WORKSPACE_NOT_FOUND'
-        ? channelNotFound()
-        : error;
+      throw refusesTheWorkspace(error) ? channelNotFound() : error;
     },
   );
   const memberIds = (

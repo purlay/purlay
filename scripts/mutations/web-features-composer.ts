@@ -462,8 +462,8 @@ export const WEB_FEATURES_COMPOSER: readonly Mutation[] = [
     id: 'upload-retry-for-a-workspace-left',
     why: 'an upload refused because its person is no longer in the workspace offers a Retry that can only fail again (D-159 §5)',
     file: 'apps/web/src/features/chat/composer/uploads.tsx',
-    find: "      return { text: t('upload.why.notInWorkspace'), retry: false };\n",
-    replace: "      return { text: t('upload.why.notInWorkspace'), retry: true };\n",
+    find: '      return { text: t(WORKSPACE_REFUSALS[reason]), retry: false };\n',
+    replace: '      return { text: t(WORKSPACE_REFUSALS[reason]), retry: true };\n',
     tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
   },
   {

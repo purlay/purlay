@@ -8,6 +8,7 @@ import { recordAudit } from '../../../modules/audit/audit';
 import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { Clock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
+import { refusesTheWorkspace } from '../../../platform/workspace-standing';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { removeReportedMessage, type Removed } from '../messages/delete';
 import type { ChatTx } from '../schema';
@@ -53,7 +54,7 @@ const scopeOf = async (
     const { role } = await requireWorkspaceMembership(transaction, userId, workspaceId);
     if (runsTheWorkspace(role)) return { kind: 'workspace', userId, workspaceId };
   } catch (error) {
-    if (!(error instanceof AppError) || error.body.code !== 'WORKSPACE_NOT_FOUND') throw error;
+    if (!refusesTheWorkspace(error)) throw error;
   }
   throw reportNotFound();
 };

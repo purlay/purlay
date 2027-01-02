@@ -8,13 +8,15 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
   type ClonedDatabase,
-  type Transaction,
+  type Executor,
 } from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { type MailMessage } from '../../../platform/mail';
 import { aRoom } from '../../../testing/rooms';
 import { aRecordingLogger } from '../../../testing/doubles';
+import { watchStatements } from '../../../testing/statement-counter';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import { mailMissedMessages } from './missed-mail';
 
 let cloned: ClonedDatabase;
@@ -27,8 +29,9 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 const setup = async (
-  db: Transaction,
+  db: Executor,
 ): Promise<{
+  readonly workspaceId: string;
   readonly userId: string;
   readonly now: Date;
   readonly notificationIds: readonly string[];
@@ -86,11 +89,11 @@ const setup = async (
       .executeTakeFirstOrThrow();
     notificationIds.push(notification.id);
   }
-  return { userId, now, notificationIds };
+  return { workspaceId: room.workspaceId, userId, now, notificationIds };
 };
 
 const run = async (
-  db: Transaction,
+  db: Executor,
   now: Date,
   letters: MailMessage[],
 ): Promise<Awaited<ReturnType<typeof mailMissedMessages>>> =>
@@ -237,4 +240,32 @@ describe('integration: guest missed-mail authority', () => {
       }, cloned.db);
     },
   );
+
+  // On committed rows, since the suspension comes by another connection: the last test, which leaves nothing due.
+  test('a workspace suspended between the choice of the notices and the question of its channels keeps them for after', async () => {
+    const { workspaceId, now, notificationIds } = await setup(cloned.db);
+    const letters: MailMessage[] = [];
+    const waiting = async (): Promise<number> =>
+      (
+        await cloned.db
+          .selectFrom('notifications')
+          .select('id')
+          .where('id', 'in', notificationIds)
+          .where('mailed_at', 'is', null)
+          .execute()
+      ).length;
+    let closed = false;
+    const closing = watchStatements(cloned.db, async (text) => {
+      if (closed || !/^select .* from "notifications" .* limit /s.test(text)) return;
+      closed = true;
+      await markSuspended(cloned.db, workspaceId, now);
+    });
+    expect(await run(closing, now, letters)).toMatchObject({ letters: 0, failed: 0 });
+    expect(closed).toBe(true);
+    expect([letters.length, await waiting()]).toEqual([0, notificationIds.length]);
+    await markLifted(cloned.db, workspaceId, now);
+    expect(await run(cloned.db, now, letters)).toMatchObject({ letters: 1, failed: 0 });
+    expect(letters[0]?.text).toContain('New shared words');
+    expect(await waiting()).toBe(0);
+  });
 });

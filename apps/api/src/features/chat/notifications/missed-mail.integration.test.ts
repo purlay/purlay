@@ -22,7 +22,9 @@ import { smtpMailer, type MailMessage, type SendMail } from '../../../platform/m
 import { aRecordingLogger, NOW } from '../../../testing/doubles';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { aScriptedRelay } from '../../../testing/smtp-relay';
+import { markLifted, markSuspended } from '../../../testing/suspension-world';
 import {
+  BATCH_MAX,
   MISSED_MAIL_DELAY_MS,
   mailMissedMessages,
   readMissedMail,
@@ -163,6 +165,40 @@ describe('integration: what a letter is about', () => {
       // Run again at once: nothing is mailed twice, and the one that was early waits for the hour.
       expect(await run(db, NOW, postbox.send)).toMatchObject({ letters: 0 });
       expect(postbox.letters).toHaveLength(1);
+    });
+  });
+
+  test('missed mail of a suspended workspace waits, and the letters of the person’s other workspaces go on', async () => {
+    await withRollback(async (db) => {
+      const closed = await aRoomForAda(db);
+      const open = await aRoom(db, ['bob'], {});
+      const other = { ...open, ada: closed.ada, bob: open.members['bob']?.userId ?? '' };
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: open.workspaceId, user_id: closed.ada, role: 'member' })
+        .execute();
+      await db
+        .insertInto('channel_members')
+        .values({ channel_id: open.channelId, user_id: closed.ada, joined_at: ago(DAY_MS) })
+        .execute();
+      // As many as one letter takes, and older: they would stand before every other one.
+      const held: string[] = [];
+      for (let row = 0; row < BATCH_MAX; row += 1)
+        held.push((await told(db, closed, ago(3 * HOUR_MS))).notificationId);
+      const going = await told(db, other, ago(2 * HOUR_MS), { content: '@ada the open one' });
+      await markSuspended(db, closed.workspaceId, NOW);
+      const first = aPostbox();
+      await run(db, NOW, first.send);
+      expect(first.letters).toHaveLength(1);
+      expect(first.letters[0]?.text).toContain('the open one');
+      expect(first.letters[0]?.text).not.toContain('look at this');
+      expect(await mailedAt(db, going.notificationId)).toEqual(NOW);
+      expect(await mailedAt(db, held[0] ?? '')).toBeNull();
+      await markLifted(db, closed.workspaceId, NOW);
+      const later = aPostbox();
+      await run(db, new Date(NOW.getTime() + 2 * HOUR_MS), later.send);
+      expect(later.letters).toHaveLength(1);
+      expect(later.letters[0]?.text).toContain('look at this');
     });
   });
 

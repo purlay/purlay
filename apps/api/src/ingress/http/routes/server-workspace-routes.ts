@@ -9,10 +9,12 @@ import {
   makeAdministrationWorkspace,
   readAdministrationOwnerCandidates,
   readAdministrationWorkspace,
+  restoreAdministrationWorkspace,
+  suspendAdministrationWorkspace,
   type ServerWorkspaceDependencies,
 } from '../server-workspaces';
 
-/** Workspaces in the server administrator's console: the list, one of them, and what is changed of them (D-278, D-567). */
+/** Workspaces in the server administrator's console: the list, one of them, and what is changed of them (D-278, D-567, D-569). */
 export const serverWorkspaceRoutes = (administration: ServerWorkspaceDependencies): AnyElysia =>
   new Elysia()
     .get(
@@ -39,6 +41,16 @@ export const serverWorkspaceRoutes = (administration: ServerWorkspaceDependencie
       async ({ request, params, body }) =>
         await handOverAdministrationWorkspace(administration, request, params.workspaceId, body),
     )
+    .post('/api/server/workspaces/:workspaceId/suspend', async ({ request, params, body, set }) => {
+      await suspendAdministrationWorkspace(administration, request, params.workspaceId, body);
+      set.status = 204;
+      return '';
+    })
+    .post('/api/server/workspaces/:workspaceId/restore', async ({ request, params, set }) => {
+      await restoreAdministrationWorkspace(administration, request, params.workspaceId);
+      set.status = 204;
+      return '';
+    })
     .post('/api/server/workspaces/:workspaceId/quota', async ({ request, params, body, set }) => {
       await writeAdministrationQuota(administration, request, params.workspaceId, body);
       set.status = 204;

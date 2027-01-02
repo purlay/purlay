@@ -34,6 +34,7 @@ import {
 import { aRoom, type Room } from '../../testing/rooms';
 import { aMemoryStore, type MemoryStore } from '../../testing/storage';
 import { aSession } from '../../testing/signed-in';
+import { markSuspended } from '../../testing/suspension-world';
 import { sendMessage } from '../../features/chat/messages/messages';
 import { exportQueue } from '../../modules/export/queue';
 import { sayAlive, sweepExports } from '../../modules/export/requests';
@@ -368,6 +369,50 @@ describe('integration: an owner’s export', () => {
         .execute(),
     ).toEqual([{ status: 'failed', failure: 'EXPORT_REQUESTER_GONE' }]);
   });
+
+  test.each([
+    ['not begun', false],
+    ['stored already, and not yet ready', true],
+  ])(
+    'an export under way when its workspace is suspended says so, and the archive goes: %s',
+    async (_when, late) => {
+      const waiting: string[] = [];
+      let begin: ((id: string) => void) | undefined;
+      const store = aMemoryStore();
+      const stored: string[] = [];
+      let suspend = (): Promise<void> => Promise.resolve();
+      const world = await aWorld(
+        {
+          ...store,
+          putFile: async (key, ...file): Promise<void> => {
+            await store.putFile(key, ...file);
+            stored.push(key);
+            await suspend();
+          },
+        },
+        (start, id) => {
+          begin = start;
+          waiting.push(id);
+        },
+      );
+      expect((await (await world.as('ada'))('POST', world.exports)).status).toBe(202);
+      suspend = async (): Promise<void> => {
+        await markSuspended(cloned.db, world.room.workspaceId, NOW);
+      };
+      if (!late) await suspend();
+      for (const id of waiting) begin?.(id);
+      await world.settled();
+      expect(stored).toHaveLength(late ? 1 : 0);
+      expect(
+        await cloned.db
+          .selectFrom('workspace_exports')
+          .select(['status', 'failure', 'storage_key'])
+          .where('workspace_id', '=', world.room.workspaceId)
+          .execute(),
+      ).toEqual([{ status: 'failed', failure: 'WORKSPACE_SUSPENDED', storage_key: null }]);
+      expect(world.store.keys()).toEqual([]);
+    },
+  );
 
   for (const refusesDelete of [false, true]) {
     test(`stored, then not recorded as ready: failed, and the archive ${refusesDelete ? 'it cannot remove is logged' : 'goes'}`, async () => {

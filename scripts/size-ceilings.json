@@ -225,7 +225,6 @@
       "waits": [2]
     },
     "apps/api/src/features/chat/notifications/missed-mail.ts": {
-      "lines": [525],
       "depth": [4]
     },
     "apps/api/src/features/chat/scheduled/scheduled.ts": {

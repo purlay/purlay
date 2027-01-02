@@ -17,6 +17,9 @@
  * 4. the owner's identical request succeeds. Without this, a path that routes
  *    nowhere would pass every assertion above — its `404` is just as real.
  *
+ * 5. so is the stranger's answer while the workspace is suspended, and its owner is refused then: with the reason where the
+ *    path names the workspace, as if it did not exist where it names something in it (D-569). Lifted, 4 holds.
+ *
  * A second describe below crosses the other boundary, between two workspaces of one member.
  *
  * Which endpoints must appear here is not decided in this file
@@ -56,6 +59,7 @@ import { fixedClock } from '../platform/clock';
 import { workspacePrefix } from '../platform/storage';
 import { moduleSeeders } from './module-seeders';
 import { aSignedInUser } from './signed-in';
+import { markLifted, markSuspended, REASON } from './suspension-world';
 import { aUniqueSlug } from './users';
 import { twoColourPng } from './png';
 import { aMemoryStore } from './storage';
@@ -866,6 +870,14 @@ const aimedBy = (crossing: CrossTenantCase, ids: Ids): Ids => {
   return ids;
 };
 
+/** What a person in a suspended workspace may do still, and why (D-569). */
+const STILL_ONES_OWN: Readonly<Record<string, string>> = {
+  'DELETE /api/workspaces/:workspaceId/deletion':
+    'an owner takes back a deletion asked for before, and it is suspended as it was',
+  'DELETE /api/attachments/:attachmentId':
+    'their own upload that no message carries, which the sweep would remove too; a deleted workspace’s is theirs to remove as well',
+};
+
 /**
  * How many files the suite is split into. A part file takes its number from its own name. One for each worker of the pool
  * (`WORKERS`, `scripts/test-all.ts`): a part seeds its worlds before its first case, several seconds of requests, so each
@@ -980,6 +992,40 @@ export const crossTenantPart = (
                 body: refusal,
               });
             }
+
+            await markSuspended(db, theirs.workspaceId, NOW);
+            const asked = async (cookie: string): Promise<{ status: number; body: unknown }> => {
+              const response = await call(
+                db,
+                method,
+                pathFor(`${path}${query}`, aimedBy(crossing, theirs)),
+                cookie,
+                body,
+              );
+              return { status: response.status, body: await response.json() };
+            };
+            expect(await asked(stranger)).toEqual({ status: 404, body: refusal });
+            if (STILL_ONES_OWN[key] === undefined)
+              expect(await asked(owner)).toEqual(
+                path.startsWith('/api/workspaces/:workspaceId') ||
+                  crossing.refusal === 'WORKSPACE_NOT_FOUND'
+                  ? {
+                      status: 403,
+                      body: {
+                        error: {
+                          code: 'WORKSPACE_SUSPENDED',
+                          message: 'The administrator of this server has suspended this workspace.',
+                          details: {
+                            workspaceId: theirs.workspaceId,
+                            suspendedAt: NOW.toISOString(),
+                            reason: REASON,
+                          },
+                        },
+                      },
+                    }
+                  : { status: 404, body: refusal },
+              );
+            await markLifted(db, theirs.workspaceId, NOW);
 
             if (crossing.secondOwner === true) {
               await db

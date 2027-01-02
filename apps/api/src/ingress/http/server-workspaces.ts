@@ -3,6 +3,7 @@ import {
   ServerWorkspaceCandidatesQuery,
   ServerWorkspaceCreateRequest,
   ServerWorkspaceOwnerRequest,
+  ServerWorkspaceSuspendRequest,
   Uuid,
   type ServerWorkspace,
   type ServerWorkspaceCandidatePage,
@@ -16,12 +17,19 @@ import {
   handOverWorkspace,
   workspaceOwnerCandidates,
 } from '../../modules/administration/workspace-handover';
+import {
+  restoreWorkspace,
+  suspendWorkspace,
+  type SuspensionDependencies,
+} from '../../modules/administration/workspace-suspension';
 import { requireServerAdmin } from '../../modules/auth/server-administrator';
 import { viewingOf, type ModuleGrantDependencies } from './server-administration';
 import { signInServerOf } from './sign-in-server';
 import { queryOf, validated } from './validate';
 
-export type ServerWorkspaceDependencies = ModuleGrantDependencies & Omit<WorkspaceMaking, 'server'>;
+export type ServerWorkspaceDependencies = ModuleGrantDependencies &
+  Omit<WorkspaceMaking, 'server'> &
+  SuspensionDependencies;
 
 /** `GET /api/server/workspaces/:workspaceId` — one workspace's page in the console. */
 export const readAdministrationWorkspace = async (
@@ -71,6 +79,29 @@ export const handOverAdministrationWorkspace = async (
       await deps.auth.tellDecision(formerOwnerId, { to: 'former-owner', workspace });
   }
   return await readServerWorkspace(deps.database, admin, id, viewingOf(deps));
+};
+
+/** `POST /api/server/workspaces/:workspaceId/suspend` — closed to everybody in it, with a reason they all read (D-569). */
+export const suspendAdministrationWorkspace = async (
+  deps: ServerWorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+  body: unknown,
+): Promise<void> => {
+  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
+  const id = validated(Uuid, workspaceId);
+  const { reason } = validated(ServerWorkspaceSuspendRequest, body);
+  await suspendWorkspace(deps, admin, id, reason.trim());
+};
+
+/** `POST /api/server/workspaces/:workspaceId/restore` — opened again, as it was. */
+export const restoreAdministrationWorkspace = async (
+  deps: ServerWorkspaceDependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<void> => {
+  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
+  await restoreWorkspace(deps, admin, validated(Uuid, workspaceId));
 };
 
 /** `POST /api/server/workspaces` — the administrator makes a workspace for somebody. */

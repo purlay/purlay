@@ -6,6 +6,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
   type ClonedDatabase,
+  type Executor,
 } from '@purlay/db';
 import type { Static, TSchema } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
@@ -27,6 +28,7 @@ import { WORKFLOW_CROSS_TENANT } from '../../testing/cross-tenant';
 import { aMovableClock, testConfig, testDependencies } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
 import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
+import { markLifted, markSuspended } from '../../testing/suspension-world';
 import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { withoutRequest } from '../../platform/logging';
@@ -52,6 +54,7 @@ const checked = async <S extends TSchema>(schema: S, response: Response): Promis
 };
 
 interface World {
+  readonly db: Executor;
   readonly app: HttpApplication;
   readonly clock: ReturnType<typeof aMovableClock>;
   readonly workspaceId: string;
@@ -152,6 +155,7 @@ const world = async (): Promise<World> => {
   const strangerCookie = await signIn(stranger);
   const prefix = `/api/workspaces/${workspace.id}/security`;
   return {
+    db,
     app,
     clock,
     workspaceId: workspace.id,
@@ -362,6 +366,20 @@ describe('integration: dedicated native workspace-security crossings', () => {
             status: 404,
             body: refusal,
           });
+        // Suspended, its owner is told so and a stranger what they were told before; lifted, it is answered (D-569).
+        await markSuspended(f.db, f.workspaceId, f.clock.now());
+        const named = aim(lookup ? f.slug : f.workspaceId);
+        const closed = await f.call(method, named, f.owner, prepared.body);
+        expect(closed.status).toBe(403);
+        expect(await closed.json()).toMatchObject({
+          error: { code: 'WORKSPACE_SUSPENDED', details: { workspaceId: f.workspaceId } },
+        });
+        const outside = await f.call(method, named, f.stranger, prepared.body);
+        expect({ status: outside.status, body: await outside.json() }).toEqual({
+          status: 404,
+          body: refusal,
+        });
+        await markLifted(f.db, f.workspaceId, f.clock.now());
         const own = await f.call(
           method,
           aim(lookup ? f.slug : f.workspaceId),

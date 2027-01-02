@@ -2,11 +2,13 @@
  * `sweep:inbox` (D-286): the inbox keeps a notice that was read for 30 days and every notice for 180, so a person who never
  * opens it does not leave a table that only grows. It runs in every process whichever modules run, because the rows are
  * there whether or not the module that wrote them is: a notice of a module that is off is hidden, not kept for ever.
+ * A suspended workspace's are kept, and for a week after the lift (D-569): nobody could read them meanwhile.
  *
  * In batches of one statement each, so a long backlog is a loop and not one long lock on a table people read.
  */
 import type { Executor } from '@purlay/db';
 import { DAY_MS, type Clock } from '../../platform/clock';
+import { retainableWorkspace } from '../../platform/workspace-standing';
 
 export const INBOX_READ_KEPT_DAYS = 30;
 export const INBOX_KEPT_DAYS = 180;
@@ -17,9 +19,9 @@ export const sweepInbox = async (dependencies: {
   readonly clock: Clock;
 }): Promise<{ removed: number }> => {
   const { database, clock } = dependencies;
-  const now = clock.now().getTime();
-  const readBefore = new Date(now - INBOX_READ_KEPT_DAYS * DAY_MS);
-  const createdBefore = new Date(now - INBOX_KEPT_DAYS * DAY_MS);
+  const now = clock.now();
+  const readBefore = new Date(now.getTime() - INBOX_READ_KEPT_DAYS * DAY_MS);
+  const createdBefore = new Date(now.getTime() - INBOX_KEPT_DAYS * DAY_MS);
   let removed = 0;
   for (;;) {
     const gone = await database
@@ -29,10 +31,15 @@ export const sweepInbox = async (dependencies: {
         'in',
         database
           .selectFrom('inbox_entries')
-          .select('id')
+          .innerJoin('workspaces', 'workspaces.id', 'inbox_entries.workspace_id')
+          .select('inbox_entries.id')
           .where((entry) =>
-            entry.or([entry('read_at', '<', readBefore), entry('created_at', '<', createdBefore)]),
+            entry.or([
+              entry('inbox_entries.read_at', '<', readBefore),
+              entry('inbox_entries.created_at', '<', createdBefore),
+            ]),
           )
+          .where(retainableWorkspace(now, 'workspaces'))
           .limit(SWEEP_BATCH),
       )
       .executeTakeFirst();

@@ -6,7 +6,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, type Transaction, withRollback } from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { DAY_MS, fixedClock } from '../../platform/clock';
+import { KEPT_AFTER_LIFT_DAYS } from '../../platform/workspace-standing';
 import { NOW } from '../../testing/doubles';
+import { markLifted, markSuspended } from '../../testing/suspension-world';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
 import { INBOX_KEPT_DAYS, INBOX_READ_KEPT_DAYS, sweepInbox } from './sweep';
 
@@ -107,6 +109,32 @@ describe('integration: sweep:inbox', () => {
       const kept = await entry(db, world, daysAgo(0), null);
       await sweepInbox({ database: db, clock: fixedClock(NOW) });
       expect(await remaining(db, world.userId)).toEqual([kept]);
+    });
+  });
+});
+
+describe('integration: sweep:inbox and a suspended workspace (D-569)', () => {
+  const old = daysAgo(INBOX_KEPT_DAYS + 1);
+
+  test('no notice of a suspended workspace is deleted by age, nor for a week after the lift, while another’s go in the same run', async () => {
+    await withRollback(async (db) => {
+      const closed = await aWorld(db);
+      const open = await aWorld(db);
+      const kept = await entry(db, closed, old, null);
+      const keptRead = await entry(db, closed, old, daysAgo(INBOX_READ_KEPT_DAYS + 1));
+      await entry(db, open, old, null);
+      await markSuspended(db, closed.workspaceId, daysAgo(31));
+      const sweep = async (at: Date): Promise<number> =>
+        (await sweepInbox({ database: db, clock: fixedClock(at) })).removed;
+
+      expect(await sweep(NOW)).toBe(1);
+      expect(await remaining(db, open.userId)).toEqual([]);
+      expect((await remaining(db, closed.userId)).sort()).toEqual([kept, keptRead].sort());
+
+      await markLifted(db, closed.workspaceId, NOW);
+      const week = KEPT_AFTER_LIFT_DAYS * DAY_MS;
+      expect(await sweep(new Date(NOW.getTime() + week - 1))).toBe(0);
+      expect(await sweep(new Date(NOW.getTime() + week))).toBe(2);
     });
   });
 });

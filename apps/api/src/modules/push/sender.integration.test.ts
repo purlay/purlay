@@ -11,6 +11,7 @@ import { messageId, type MessagePriority } from '@purlay/types';
 import { fixedClock } from '../../platform/clock';
 import { enqueuePush } from '../../platform/push-work';
 import { movable } from '../../testing/push-world';
+import { markSuspended } from '../../testing/suspension-world';
 import type { EventBus } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
 import { aSession } from '../../testing/signed-in';
@@ -1332,4 +1333,32 @@ describe('integration: live push settings', () => {
       });
     });
   }
+});
+
+describe('integration: a suspended workspace (D-569)', () => {
+  test('a device is sent nothing more once its workspace is suspended while its push waited', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['alice', 'bob']);
+      for (const n of [1, 2, 3]) {
+        await subscribeDevice(db, room, 'bob', await aBrowser(), {
+          endpoint: `https://push.example.com/bob/${String(n)}`,
+        });
+      }
+      const posted: string[] = [];
+      let closed = false;
+      const post: PushPost = async (url) => {
+        posted.push(url.href);
+        if (!closed) {
+          closed = true;
+          // While Bob's first two go, the server's administrator closes the workspace.
+          await markSuspended(db, room.workspaceId, NOW);
+        }
+        return { kind: 'answered', status: 201 };
+      };
+      const { say, settled } = await sending(db, post);
+      await say(room, 'alice', `${mention(room, 'bob')} look`);
+      await settled();
+      expect(posted).toHaveLength(1);
+    });
+  });
 });

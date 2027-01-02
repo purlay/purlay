@@ -1,5 +1,6 @@
 /** A workspace, its people and the server's administrator, for the tests of its suspension (D-569). */
 import type { Executor } from '@purlay/db';
+import type { EntitledFor } from '../platform/entitled-workspaces';
 import { aHandoverWorld, aMember, type HandoverWorld } from './handover-world';
 import { aLinkPerson, call, type LinkPerson, type LinkTestServer } from './password-link-server';
 
@@ -98,3 +99,22 @@ export const suspensionTrails = async (
     .orderBy('id')
     .execute(),
 });
+
+/**
+ * The build's answer to whom a module may act for, with the workspace suspended once it has been listed and before it is
+ * visited: what a worker finds that listed just before.
+ */
+export const suspendedOnceListed =
+  (real: EntitledFor, workspaceId: string, at: Date): EntitledFor =>
+  (module, database) => {
+    const entitled = real(module, database);
+    return {
+      ...entitled,
+      turns: async (after, limit) => {
+        const page = await entitled.turns(after, limit);
+        if (page.some((turn) => turn.workspaceId === workspaceId))
+          await markSuspended(database, workspaceId, at);
+        return page;
+      },
+    };
+  };

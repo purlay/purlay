@@ -39,7 +39,10 @@ export const JOBS: Readonly<Record<string, Door>> = {
     owed: 'piece 3',
     what: 'nothing of an ended guest’s is deleted while nobody can extend them',
   },
-  'sweep:inbox': { owed: 'piece 3', what: 'no notice is deleted by age' },
+  'sweep:inbox': {
+    test: 'no notice of a suspended workspace is deleted by age, nor for a week after the lift, while another’s go in the same run',
+    in: 'apps/api/src/modules/inbox/sweep.integration.test.ts',
+  },
   'sweep:reports': { owed: 'piece 3', what: 'no report is deleted by age' },
   'sweep:webhook-deliveries': {
     goesOn: 'a log of calls, whose payloads are kept for a short time on purpose',
@@ -85,7 +88,10 @@ export const WORKERS: Readonly<Record<string, Door>> = {
 
 /** The files that start a timer that repeats. */
 export const TIMERS: Readonly<Record<string, Door>> = {
-  'modules/push/sender.ts': byItsCondition('nothing is pushed'),
+  'modules/push/sender.ts': {
+    test: 'a device is sent nothing more once its workspace is suspended while its push waited',
+    in: 'apps/api/src/modules/push/sender.integration.test.ts',
+  },
   'modules/export/requests.ts': {
     test: 'an export under way when its workspace is suspended says so, and the archive goes',
     in: EXPORTS,

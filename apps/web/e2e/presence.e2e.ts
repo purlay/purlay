@@ -11,6 +11,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openNav } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 /** The person's own menu: their face at the rail's foot (the approved design), the navigation opened first where it is folded. */
 const accountOf = async (page: Page): Promise<Locator> => {
   await openNav(page);

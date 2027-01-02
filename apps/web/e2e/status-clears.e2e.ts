@@ -12,6 +12,8 @@ import type { Profile } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { apiAs, isNarrow, shellReady, skipReleaseNotes } from './support';
 
+test.use({ ownPeople: { others: ['bob'], per: 'file' } });
+
 const ZONE = 'Europe/Istanbul';
 /** Istanbul keeps UTC+3 all year (no clock changes since 2016). */
 const ISTANBUL_OFFSET_MS = 3 * 3_600_000;

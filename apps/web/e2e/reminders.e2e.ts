@@ -9,6 +9,8 @@
 import { expect, test } from './fixtures';
 import { chooseInSubmenu, railLink, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 interface Reminders {
   readonly message: { readonly id: string };
   readonly remindAt: string;

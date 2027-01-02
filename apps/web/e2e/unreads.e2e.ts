@@ -3,6 +3,8 @@ import { messageId, type Channel, type MessagePage } from '@purlay/types';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, workspaceFor, type Newcomer } from './fixtures';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 /**
  * The screen, gone down to one channel's card. The demo workspace is shared: others' channels wait above it, and a card's
  * messages are asked for as it comes near what is in view (#2619).

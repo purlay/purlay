@@ -12,6 +12,8 @@
 import { expect, test, workspaceFor } from './fixtures';
 import { shellReady, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['bob', 'carol'], per: 'file' } });
+
 /** More than the window holds after the message (25 a side), so the window stops short of the present. */
 const LATER = 40;
 

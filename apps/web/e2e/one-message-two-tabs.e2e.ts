@@ -7,6 +7,8 @@ import { messageId, type MeResponse, type MessagePage } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const TEXT = 'Köprü kapandı, çıkışı değiştirin';
 /** Long past the age an id may have, and the time in which a copy sent before may still be stored. */
 const LONG_AGO = new Date('2026-09-01T09:00:00.000Z');

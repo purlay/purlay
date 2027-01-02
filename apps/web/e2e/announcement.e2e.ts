@@ -5,6 +5,8 @@
  */
 import { expect, test } from './fixtures';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 test('an owner makes a channel an announcement channel; a member is told so live, reads the announcement and replies in its thread @look', async ({
   page,
   signIn,

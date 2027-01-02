@@ -8,6 +8,8 @@
 import { expect, test } from './fixtures';
 import { apiAs, openNav, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
+
 test.describe('saved items', () => {
   test('a message saved from the feed is found in Saved, completed, and kept there', async ({
     page,

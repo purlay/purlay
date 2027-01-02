@@ -11,6 +11,8 @@ import type { Channel } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { chooseInSubmenu, isNarrow, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const ZONE = 'Europe/Istanbul';
 
 /** The server's own clock, from its answer's `Date` header (whole seconds). */

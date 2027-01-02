@@ -7,6 +7,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
+
 const editor = (page: Page): Locator => page.getByRole('textbox', { name: 'Edit your message' });
 
 test.describe('my own message', () => {

@@ -6,6 +6,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { apiAs, rowWith, shellReady, type ApiClient, type Tenant } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob'], per: 'file' } });
+
 interface Place {
   readonly workspaceId: string;
   readonly path: string;

@@ -9,6 +9,8 @@
 import { expect, test } from './fixtures';
 import { apiAs, isNarrow, openPanel, shellReady } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob'], per: 'file' } });
+
 test.describe('pins', () => {
   test('pinned by one person, the other sees it at once, and unpinned the same way', async ({
     page,

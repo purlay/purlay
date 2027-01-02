@@ -2,7 +2,7 @@
  * A channel's pinned messages (#485, D-130): what its members keep at hand for everyone in it.
  *
  * - **A member's to change, everyone's to see.** Pinning and unpinning find the message through the
- *   caller's visible channels in one query (`requireMessageById`); seeing a public channel is not
+ *   caller's visible channels in one query (`holdMessageById`); seeing a public channel is not
  *   being in it, so a visible non-member is refused `403`, as for renaming it (D-123 §1). The list
  *   is read through the channel's context, by anyone who can see the channel.
  * - **At most `PINS_MAX` a channel**, counted over pins of messages not deleted, under the channel's
@@ -21,7 +21,7 @@ import { isoInstant, type Clock } from '../../../platform/clock';
 import {
   messageNotFound,
   requireChannelMember,
-  requireMessageById,
+  holdMessageById,
   withinMessageHistory,
   type ChannelContext,
 } from '../channels/guard';
@@ -59,7 +59,7 @@ export const pinMessage = async (
   userId: string,
   messageId: string,
 ): Promise<PinChange> => {
-  const { context } = await requireMessageById(transaction, userId, messageId);
+  const { context } = await holdMessageById(transaction, userId, messageId);
   await lockForMember(transaction, context);
   const existing = await transaction
     .selectFrom('pinned_messages')
@@ -100,7 +100,7 @@ export const unpinMessage = async (
   userId: string,
   messageId: string,
 ): Promise<PinChange> => {
-  const { context } = await requireMessageById(transaction, userId, messageId, {
+  const { context } = await holdMessageById(transaction, userId, messageId, {
     deleted: 'include',
   });
   await lockForMember(transaction, context);

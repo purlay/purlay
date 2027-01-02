@@ -7,7 +7,6 @@ import { fixedClock } from '../../../platform/clock';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { countStatements } from '../../../testing/statement-counter';
-import { requireMessageById } from '../channels/guard';
 import { setFollowing } from './follow';
 import { followedThreads } from './followed';
 import { removeMessage } from './delete';
@@ -63,7 +62,7 @@ const choose = async (
   root: string,
   following: boolean,
 ): Promise<void> => {
-  await setFollowing(db, clock, await requireMessageById(db, who(room, name), root), following);
+  await setFollowing(db, clock, who(room, name), root, following);
 };
 const page = async (
   db: Executor,
@@ -220,7 +219,7 @@ describe('integration: followed conversations', () => {
         .insertInto('workspace_members')
         .values({ workspace_id: there.workspaceId, user_id: userId, role: 'member' })
         .execute();
-      await setFollowing(db, clock, await requireMessageById(db, userId, remote), true);
+      await setFollowing(db, clock, userId, remote, true);
       expect((await page(db, here, 'alice', { limit: 1 })).data.map((row) => row.root.id)).toEqual([
         local,
       ]);

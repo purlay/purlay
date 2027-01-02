@@ -8,7 +8,7 @@ import {
 } from '@purlay/types';
 import {
   messageNotFound,
-  requireMessageById,
+  holdMessageById,
   visibleChannelIds,
   withinMessageHistory,
 } from '../channels/guard';
@@ -26,7 +26,7 @@ export const setReminder = async (
   messageId: string,
   remindAt: string,
 ): Promise<MessageReminder> => {
-  const { context } = await requireMessageById(tx, userId, messageId);
+  const { context } = await holdMessageById(tx, userId, messageId);
   const date = new Date(remindAt);
   requireWithinScheduleWindow(date, clock.now(), 'remindAt');
   await tx
@@ -91,7 +91,7 @@ export const cancelReminder = async (
   userId: string,
   messageId: string,
 ): Promise<string> => {
-  const { context } = await requireMessageById(tx, userId, messageId, { deleted: 'include' });
+  const { context } = await holdMessageById(tx, userId, messageId, { deleted: 'include' });
   await tx
     .deleteFrom('message_reminders')
     .where('user_id', '=', userId)

@@ -61,9 +61,14 @@ critique of the first plan found four of its answers wrong; what follows is what
    *Amended 2026-12-31 (#2757): a new message goes through the gate too*, whoever writes it: a person, the schedule, *Send
    now*, a webhook, a repository feed. The first statement it makes anyway tries the gate among its conditions
    (`throughGate`), so nobody pays a round trip for it; where somebody has the gate alone or waits to, it waits its turn with
-   no row in hand and asks again what it had read. What else chat writes that names nobody (a reaction, an edit) holds the row
-   by its keys alone, so where those come without a pause an ending is still refused, after three seconds and not after the
-   statement's thirty.
+   no row in hand and asks again what it had read.
+   *Amended 2027-01-02 (#3198): what is written of a message that is there goes through the gate too*: an edit, a reaction, a pin,
+   a thread resolved, a deletion, a report, a mark of one's own on it, and what the server takes away by itself (the night's purge,
+   a content erasure). The query that finds the message tries the gate of its workspace (`holdMessageById`), for no
+   round trip more. They had been left out as they name nobody, but their foreign keys lock the workspace and their writer, each only
+   once the row is written: an edit held the message and wanted the workspace, a reaction to it held its writer's account and wanted
+   the message, and a hand-over of the workspace (D-567) held that and wanted the account. The database ended one of the three, with
+   a `500`.
    The row is held `for update` and not `for no key update`, which those keys would not hold up: a message with a file takes the
    counters of its channel's members first and writes the workspace's row last, so it and the removal of one of them would each
    hold what the other waits for. Other places lean on the same order too (who may post in an announcement channel, urgent

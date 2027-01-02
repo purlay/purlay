@@ -7,19 +7,21 @@
  * - **The workspace's gate before its rows.** Every table projects owns is of a workspace, so what a transaction locks or
  *   writes there, it takes after a workspace's gate (`workspace-gate.ts`), which an erasure and a removal wait for. The tables
  *   are read from `TABLE_OWNERS`, which a table that is not in it does not compile without and which is held to the database.
- *   Of chat's only a new message is held to it (#2757). The gate is taken before the workspace's row, and nobody who holds it with others asks for it alone. Who holds a person's account for update is past
- *   the gates: an erasure takes those of every workspace that knows the person first, and for some there is none.
+ *   Of chat's the messages and what is written of one are held to it (#2757, #3198). The gate is taken before the workspace's
+ *   row, and nobody who holds it with others asks for it alone. Who holds a person's account for update is past the gates: an
+ *   erasure takes those of every workspace that knows the person first, and for some there is none.
  *
  * It reads the statements as the driver is given them: any test that reaches a new handler holds it to this, and nothing
  * of it is in what ships. `watch-session-order.ts` puts it there.
  *
  * What it does not see, and a review still has to: a write by one statement outside a transaction; a write no test reaches;
- * and whether the gate taken is that of the workspace the row is in, since a statement seldom says which that is.
+ * whether the gate taken is that of the workspace the row is in, since a statement seldom says which that is; and whether what
+ * is of no workspace (a person, a membership) was locked before the gate, or a session after it.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { TABLE_OWNERS } from '../table-owners';
-import { gateAskedBy, type GateHold } from '../workspace-gate';
+import { gateAskedBy, WORKSPACE_OF_THE_ROW, type GateHold } from '../workspace-gate';
 
 /** Set while `withRollback` runs: what is prepared and what is tried share one transaction there. */
 export const testsOwnTransaction = new AsyncLocalStorage<true>();
@@ -96,19 +98,45 @@ const WORKSPACE_ROW = /\bfrom\s+"?workspaces"?(?![\w"])/i;
 const SAVEPOINT = /^\s*(rollback to )?savepoint (\w+)/i;
 const PERSON_FOR_UPDATE = /\bfrom\s+"?users"?(?![\w"]).*\bfor update\b/is;
 
-const OF_A_WORKSPACE = Object.entries(TABLE_OWNERS)
+/**
+ * Of chat, the messages and what somebody writes of one: each holds the message, a membership or the writer's account and then
+ * wants the workspace by its keys, where whoever ends a place in it has that and wants one of those (#3198). And they come
+ * without a pause where many write, and an ending needs its turn among them (#2757). Not in it: a reminder, which the sweep of
+ * expired guests takes stepping over every held row, the workspace's too, so that it never waits.
+ */
+const OF_A_MESSAGE = [
+  'messages',
+  'mentions',
+  'message_versions',
+  'content_reports',
+  'hidden_messages',
+  'pinned_messages',
+  'reactions',
+  'saved_messages',
+  'thread_follows',
+] as const satisfies readonly (keyof typeof TABLE_OWNERS)[];
+
+const OF_PROJECTS = Object.entries(TABLE_OWNERS)
   .filter(([, owner]) => owner === 'projects')
-  .map(([table]) => table)
-  .join('|');
+  .map(([table]) => table);
+const OF_A_WORKSPACE = [...OF_PROJECTS, ...OF_A_MESSAGE].join('|');
 /** What a statement writes, in a part named by `with` as well, and what a locking one locks. */
 const WRITES_IN_A_WORKSPACE = new RegExp(
   `\\b(?:insert into|update|delete from|merge into)\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`,
   'i',
 );
-const READS_IN_A_WORKSPACE = new RegExp(`\\bfrom\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`, 'i');
+const READS_OF_PROJECTS = new RegExp(`\\bfrom\\s+"?(?:${OF_PROJECTS.join('|')})"?(?![\\w"])`, 'i');
+const READS_OF_A_MESSAGE = new RegExp(
+  `\\bfrom\\s+"?(?:${OF_A_MESSAGE.join('|')})"?(?![\\w"])`,
+  'i',
+);
+/** The jobs that follow chat's messages over all workspaces at once: they take what is free, and want nothing after it. */
+const WAITS_FOR_NOBODY = /\b(?:skip locked|nowait)\b/i;
 
-/** A new message, whoever writes it: they come without a pause where many write, and an ending needs its turn among them. */
-const A_NEW_MESSAGE = /\binsert into\s+"?messages"?(?![\w"])/i;
+const locksInAWorkspace = (statement: string): boolean =>
+  LOCKS.test(statement) &&
+  (READS_OF_PROJECTS.test(statement) ||
+    (READS_OF_A_MESSAGE.test(statement) && !WAITS_FOR_NOBODY.test(statement)));
 
 const shown = (statement: string): string => statement.replaceAll(/\s+/g, ' ').trim().slice(0, 120);
 
@@ -125,7 +153,8 @@ const wrongWith = (watched: Watched, session: unknown, actor: unknown): string |
 /** Follows a workspace's gate, and says what is wrong with how it is taken, or nothing. */
 const followGate = (watched: Watched, workspace: unknown, hold: GateHold): string | undefined => {
   const { gates, workspaceRow } = watched.locks;
-  const held = gates.get(workspace);
+  // Whoever got the gate by the row it found has that of the workspace it goes on to name.
+  const held = gates.get(workspace) ?? gates.get(WORKSPACE_OF_THE_ROW);
   if (held === undefined && workspaceRow !== undefined && watched.programs)
     return `a workspace’s gate was taken after its row: ${workspaceRow}`;
   // A test's own transaction writes the messages it prepares and then ends whom it tries, which no request does in one.
@@ -191,10 +220,7 @@ export const followStatement = (
       workspaceRow: workspaceRow ?? aRowOfItsOwn,
       endsAPerson: ends,
     };
-    const inAWorkspace =
-      writesInAWorkspace ||
-      A_NEW_MESSAGE.test(statement) ||
-      (locks && READS_IN_A_WORKSPACE.test(statement));
+    const inAWorkspace = writesInAWorkspace || locksInAWorkspace(statement);
     if (inAWorkspace && gates.size === 0 && !ends && watched.programs)
       return `a workspace’s rows were taken without its gate: ${shown(statement)}`;
   }

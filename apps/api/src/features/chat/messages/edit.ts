@@ -7,7 +7,7 @@ import { memberReadScope } from '../channels/read-scope';
  * either door, which commits and then tells the people whose numbers moved (D-35).
  */
 import { sql } from '@purlay/db';
-import type { ChatDb } from '../schema';
+import type { ChatDb, ChatTx } from '../schema';
 import type { Message } from '@purlay/types';
 import type { Engine, Reading } from '@purlay/markdown';
 import { AppError } from '../../../platform/errors';
@@ -16,7 +16,7 @@ import { forbiddenWordsOf } from '../channels/forbidden-words';
 import {
   messageNotFound,
   requireChannelMember,
-  requireMessageById,
+  holdMessageById,
   type ChannelContext,
 } from '../channels/guard';
 import type { Clock } from '../../../platform/clock';
@@ -75,7 +75,7 @@ const added = (previous: readonly string[], next: readonly string[]): string[] =
  * taken one after the other and an edit that loses a race with a delete finds it deleted.
  */
 export const reviseMessage = async (
-  executor: ChatDb,
+  executor: ChatTx,
   clock: Clock,
   userId: string,
   messageId: string,
@@ -85,7 +85,7 @@ export const reviseMessage = async (
   // The ports chat `uses`, for the items the new words refer to (D-391); without them they may refer to none it did not.
   ports: ModulePorts = noPorts,
 ): Promise<Revised> => {
-  const { context, parentId } = await requireMessageById(executor, userId, messageId);
+  const { context, parentId } = await holdMessageById(executor, userId, messageId);
   // A reply's notification is read in its thread, not by the feed (D-147).
   const reply = parentId !== null;
 

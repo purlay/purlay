@@ -40,7 +40,8 @@ import {
 import { requireChannelMember, requireMessageById, type VisibleMessage } from '../channels/guard';
 import { AppError } from '../../../platform/errors';
 import type { EventBus } from '../../../platform/events';
-import { atomicallyAsCaller, atomicallyOfWhatIsDone } from '../../../modules/auth/sessions';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
+import { atomicallyInAsCaller, atomicallyOfWhatIsDone } from '../../../modules/auth/sessions';
 import { recordAudit } from '../../../modules/audit/audit';
 import { requireApp, type GitHubAppDependencies } from '../../../modules/github/app';
 import {
@@ -124,6 +125,7 @@ export const finishOperation = async (
   const { database, clock } = dependencies;
   // The issue is on GitHub, whatever became of the session it was asked for with.
   const done = await atomicallyOfWhatIsDone(database, async (transaction) => {
+    await holdWorkspace(transaction, operation.workspace_id);
     const now = clock.now();
     await transaction
       .updateTable('github_operations')
@@ -365,7 +367,7 @@ export const linkWork = async (
   });
   if (found === undefined) throw unreachable;
   const { repository, work } = found;
-  const made = await atomicallyAsCaller(database, clock, async (transaction) => {
+  const made = await atomicallyInAsCaller(database, clock, target.context, async (transaction) => {
     const existing = await transaction
       .selectFrom('github_links')
       .select(['id', 'repository_full_name', 'kind', 'number', 'title', 'state', 'origin'])

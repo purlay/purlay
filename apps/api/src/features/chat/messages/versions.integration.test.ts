@@ -5,7 +5,12 @@
  * removes one; deleting the message removes them all.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
 import { MESSAGE_CONTENT_MAX, MESSAGE_VERSIONS_KEPT, PAGE_LIMIT, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
@@ -42,7 +47,7 @@ const written = async (db: Executor, room: Room, content = 'first'): Promise<str
 };
 
 const edit = async (
-  db: Executor,
+  db: Transaction,
   room: Room,
   message: string,
   content: string,

@@ -1,7 +1,7 @@
 import { sql } from '@purlay/db';
 import type { Message, SetKnowledgeRequest } from '@purlay/types';
 import { AppError } from '../../../platform/errors';
-import { requireMessageById, requireChannelMember } from '../channels/guard';
+import { holdMessageById, requireChannelMember } from '../channels/guard';
 import {
   NO_LOG,
   publication,
@@ -30,7 +30,7 @@ export const setKnowledge = async (
   const { atomically, clock, bus, log = NO_LOG } = dependencies;
   const outcome = await atomically(async (db) => {
     if (sessionId !== undefined) await requireLiveSession(db, clock, sessionId);
-    const target = await requireMessageById(db, userId, messageId);
+    const target = await holdMessageById(db, userId, messageId);
     await requireChannelMember(db, target.context, 'Join the channel to update its questions.');
     if (target.parentId !== null) throw invalid('messageId', 'Only a root can keep a decision.');
     const root = await db

@@ -6,9 +6,9 @@
  * `removeMessage` is the rule, inside the caller's transaction; `deleteMessage` is the one way in,
  * which commits and then tells the people whose numbers moved (D-35).
  */
-import type { ChatDb } from '../schema';
+import type { ChatDb, ChatTx } from '../schema';
 import { AppError } from '../../../platform/errors';
-import { requireMessageById } from '../channels/guard';
+import { holdMessageById } from '../channels/guard';
 import type { Clock } from '../../../platform/clock';
 import {
   NO_LOG,
@@ -137,12 +137,12 @@ const removeLocked = async (
  * response is not an error. The row is locked first, so a delete and an edit take turns.
  */
 export const removeMessage = async (
-  executor: ChatDb,
+  executor: ChatTx,
   clock: Clock,
   userId: string,
   messageId: string,
 ): Promise<Removed> => {
-  const { context } = await requireMessageById(executor, userId, messageId, {
+  const { context } = await holdMessageById(executor, userId, messageId, {
     deleted: 'include',
   });
 

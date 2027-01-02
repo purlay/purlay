@@ -4,7 +4,12 @@
  * was taken out.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
 import { MESSAGE_CONTENT_MAX, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
@@ -55,7 +60,7 @@ const post = async (
   });
 
 const edit = async (
-  db: Executor,
+  db: Transaction,
   room: Room,
   as: string,
   id: string,

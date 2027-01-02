@@ -4,7 +4,12 @@
  * `400` on the words, whatever the reason, so the author learns nothing they could not see.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
 import { itemReferenceMarkdown } from '@purlay/markdown';
 import { ITEM_REFERENCES_PER_TEXT_MAX, messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
@@ -34,7 +39,7 @@ const send = async (
   await sendMessage(db, clock, context, { id, content }, undefined, undefined, ports);
 
 const revise = async (
-  db: Executor,
+  db: Transaction,
   userId: string,
   id: string,
   content: string,

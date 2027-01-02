@@ -4,7 +4,12 @@
  * come down by exactly what it added.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
@@ -51,7 +56,7 @@ const post = async (
   });
 
 const remove = async (
-  db: Executor,
+  db: Transaction,
   room: Room,
   as: string,
   id: string,

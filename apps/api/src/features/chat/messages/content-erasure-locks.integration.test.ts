@@ -15,6 +15,7 @@ import {
 import { messageId } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { atomicallyOn } from '../../../platform/transactions';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { aRecordingLogger } from '../../../testing/doubles';
 import { holdOpen } from '../../../testing/gates';
 import { aRoom } from '../../../testing/rooms';
@@ -46,6 +47,7 @@ describe('integration: erasing a message another transaction holds', () => {
     const kept = await say(new Date(NOW.getTime() + 10), 'still here');
     const held = holdOpen(atomicallyOn(db));
     const holder = held.atomically(async (transaction) => {
+      await holdWorkspace(transaction, room.workspaceId);
       await transaction
         .selectFrom('messages')
         .select('id')

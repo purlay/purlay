@@ -28,6 +28,16 @@ export const workspaceGate = (workspaceId: string, hold: GateHold): RawBuilder<u
 export const workspaceGateTried = (workspaceId: string): RawBuilder<boolean> =>
   sql<boolean>`pg_try_advisory_xact_lock_shared(hashtextextended(${workspaceId}, ${WORKSPACE_GATE}))`;
 
+/**
+ * The same for a statement that finds out which workspace it is about: that of the row, by its column. **Selected and never a
+ * condition**: what is selected is worked out for the rows the statement answers alone, and a condition may be for others.
+ */
+export const workspaceGateTriedOfRow = (column: string): RawBuilder<boolean> =>
+  sql<boolean>`pg_try_advisory_xact_lock_shared(hashtextextended(${sql.ref(column)}::text, ${WORKSPACE_GATE}))`;
+
+/** In place of a workspace's id, where the statement names it by a column of the row it finds. */
+export const WORKSPACE_OF_THE_ROW = Symbol('the workspace of the row');
+
 export interface GateAsked {
   readonly workspace: unknown;
   readonly hold: GateHold;
@@ -41,6 +51,9 @@ export const gateAskedBy = (
   parameters: readonly unknown[],
 ): GateAsked | undefined => {
   const key = parameters.indexOf(WORKSPACE_GATE);
+  if (key < 0) return undefined;
+  if (statement.includes(`::text, $${String(key + 1)})`))
+    return { workspace: WORKSPACE_OF_THE_ROW, hold: 'with others', tried: true };
   if (key < 1) return undefined;
   const workspace = parameters[key - 1];
   if (statement.includes('pg_try_advisory_xact_lock_shared('))

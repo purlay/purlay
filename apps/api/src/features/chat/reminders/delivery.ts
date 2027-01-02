@@ -1,3 +1,4 @@
+import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';
 import { requireMessageById } from '../channels/guard';
 import type { Clock } from '../../../platform/clock';
@@ -11,6 +12,7 @@ import {
 } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
+import { throughGate } from '../../../modules/auth/person-locks';
 import { enqueuePush } from '../../../modules/push/notices';
 import type { PushSender } from '../../../modules/push/sender';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
@@ -51,7 +53,7 @@ export const deliverReminders = async ({
       if (skipped.size > 0) candidates = candidates.where('id', 'not in', [...skipped]);
       const candidate = await candidates.executeTakeFirst();
       if (candidate === undefined) return undefined;
-      const claim = async (): Promise<typeof candidate | undefined> =>
+      const claim = async (gate = sql<boolean>`true`): Promise<typeof candidate | undefined> =>
         await tx
           .selectFrom('message_reminders')
           .selectAll()
@@ -62,6 +64,7 @@ export const deliverReminders = async ({
             candidate.source_session_id === null ? 'is' : '=',
             candidate.source_session_id,
           )
+          .where(gate)
           .forUpdate()
           .skipLocked()
           .executeTakeFirst();
@@ -70,7 +73,8 @@ export const deliverReminders = async ({
           { database: tx, clock, ...(sessionLifetime === undefined ? {} : { sessionLifetime }) },
           { userId: candidate.user_id, sessionId: candidate.source_session_id },
           async () => {
-            const row = await claim();
+            // The notice below is its person's and the workspace's, and nobody's session keeps their erasure away here.
+            const row = await throughGate(tx, candidate.workspace_id, claim);
             if (row === undefined) return { skipped: candidate.id };
             let visible = true;
             try {

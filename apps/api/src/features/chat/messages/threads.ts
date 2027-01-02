@@ -22,7 +22,7 @@ import { AppError } from '../../../platform/errors';
 import { limitOf } from '../../../platform/pagination';
 import {
   requireChannelMember,
-  requireMessageById,
+  holdMessageById,
   withinMessageHistory,
   withinCurrentMessageHistory,
   type VisibleMessage,
@@ -206,7 +206,7 @@ export const setResolved = async (
   const { atomically, clock, bus, log = NO_LOG } = dependencies;
   const outcome = await atomically(async (transaction) => {
     if (sessionId !== undefined) await requireLiveSession(transaction, clock, sessionId);
-    const target = await requireMessageById(transaction, userId, messageId);
+    const target = await holdMessageById(transaction, userId, messageId);
     // Closing or reopening a thread changes what the channel's members see: theirs to do (D-156).
     await requireChannelMember(
       transaction,

@@ -12,6 +12,7 @@ import {
   WORKSPACE_GATE,
   workspaceGate,
   workspaceGateTried,
+  workspaceGateTriedOfRow,
   type GateHold,
 } from '../workspace-gate';
 import { asTheProgram, followStatement, watchStatement, watchTransaction } from './session-order';
@@ -56,7 +57,19 @@ const lockedWithATry = (table: string, workspace = 'w'): Statement => {
   const { sql, parameters } = tried.compile(compiler);
   return [sql, parameters];
 };
+/** A message found by a statement that tries the gate of the workspace its row is in. */
+const FOUND_AT_THE_GATE = ((): Statement => {
+  const found = statement`select "messages"."id", ${workspaceGateTriedOfRow('channels.workspace_id')} as "atWork" from "channels" where "messages"."id" = ${'m'}`;
+  const { sql, parameters } = found.compile(compiler);
+  return [sql, parameters];
+})();
 const MESSAGE = ['insert into "messages" ("id") values ($1)', ['m']] as const;
+const EDIT = ['update "messages" set "content" = $1 where "id" = $2', ['x', 'm']] as const;
+const REACTION = ['insert into "reactions" ("message_id") values ($1)', ['m']] as const;
+const locksMessages = (how: string): Statement => [
+  `select "id" from "messages" where "id" = $1 ${how}`,
+  ['m'],
+];
 const WRITE = ['update "channels" set "name" = $1', ['x']];
 const trail = (session: string | null, table = 'audit_log'): Statement => [
   `insert into "${table}" ("id", "actor_user_id", "session_id") values ($1, $2, $3)`,
@@ -120,7 +133,17 @@ describe('the trail and the session it names', () => {
       'of a new message, behind the gate its first statement tried',
       [lockedWithATry('channels'), MESSAGE],
     ],
-    ['of what is neither projects’ nor a new message', [WRITE]],
+    [
+      'of a message, behind the gate tried by what found it',
+      [FOUND_AT_THE_GATE, locksMessages('for no key update'), EDIT, REACTION],
+    ],
+    [
+      'of a message, where what found it waited for the gate',
+      [FOUND_AT_THE_GATE, gate('with others'), FOUND_AT_THE_GATE, EDIT],
+    ],
+    ['of messages, held only as far as they are free', [locksMessages('for update skip locked')]],
+    ['of messages, held at once or not at all', [locksMessages('for key share nowait')]],
+    ['of what is neither projects’ nor a message’s', [WRITE]],
     ['only read', [['select "id" from "work_items" where "id" = $1', ['i']]]],
     ['the gate of a second workspace', [gate('with others'), gate('alone', 'v')]],
     ['the gate held again as it is', [gate('alone'), gate('with others')]],
@@ -133,6 +156,13 @@ describe('the trail and the session it names', () => {
     ['written', [ITEM]],
     ['made', [LINK]],
     ['of a new message made', [MESSAGE]],
+    ['of a message changed', [EDIT]],
+    ['of a message held', [locksMessages('for no key update')]],
+    ['of a reaction to a message', [REACTION]],
+    [
+      'of projects’ held as far as they are free',
+      [['select "id" from "work_items" where "id" = $1 for update skip locked', ['i']]],
+    ],
     [
       'written with the gate’s number among its values, which asks for no gate',
       [['update "work_items" set "title" = $1, "number" = $2', ['x', WORKSPACE_GATE]]],
@@ -169,6 +199,8 @@ describe('the trail and the session it names', () => {
     expect(judged(lockedWithATry('channels'), gate('alone'))).toContain('in a circle');
     expect(judged(lockedWithATry('channels'), gate('alone', 'v'))).toBeUndefined();
     expect(judged(lockedWithATry('workspaces'), gate('alone', 'v'))).toContain('after its row');
+    // Which workspace the row was in is not seen, so it may be this one.
+    expect(judged(FOUND_AT_THE_GATE, gate('alone'))).toContain('in a circle');
   });
 
   test('a test’s own transaction may end whom it wrote a message to before: no request does both in one', () => {

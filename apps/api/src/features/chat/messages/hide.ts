@@ -2,7 +2,7 @@ import { loadReadScope } from '../channels/read-scope';
 import { sql } from '@purlay/db';
 import type { ChatTx } from '../schema';
 import type { Message } from '@purlay/types';
-import { requireMessageById, messageNotFound } from '../channels/guard';
+import { holdMessageById, messageNotFound } from '../channels/guard';
 import type { Clock } from '../../../platform/clock';
 import { readNotifications, type Told } from '../notifications/notifications';
 import { waitingNotifications } from '../channels/read-state';
@@ -23,7 +23,7 @@ export const hideMessage = async (
   userId: string,
   messageId: string,
 ): Promise<Hidden> => {
-  const { context } = await requireMessageById(tx, userId, messageId, { deleted: 'include' });
+  const { context } = await holdMessageById(tx, userId, messageId, { deleted: 'include' });
   // Share the global deletion lock order: message first, membership next. Otherwise a global
   // delete waiting on this membership could have read a snapshot from before the private hide.
   const original = await tx

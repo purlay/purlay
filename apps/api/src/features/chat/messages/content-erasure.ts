@@ -18,6 +18,7 @@ import { atomicallyOn } from '../../../platform/transactions';
 import { drainObjectDeletions } from '../../../modules/attachments/deletions';
 import { dropMessageFiles } from './message-files';
 import { recordAudit } from '../../../modules/audit/audit';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { JobDependencies } from '../../../modules/jobs/jobs';
 import {
   REMOVED_COLUMNS,
@@ -166,9 +167,11 @@ export const eraseContent = async (
     let leftBehind = 0;
     let lockedMessages = 0;
     for (;;) {
-      const batch = await atomicallyOn(database)(
-        async (transaction) => await eraseBatch(transaction, now, workspaceId, userId),
-      );
+      const batch = await atomicallyOn(database)(async (transaction) => {
+        // Before the memberships and the messages it holds: their files are taken off the workspace's row after them.
+        await holdWorkspace(transaction, workspaceId);
+        return await eraseBatch(transaction, now, workspaceId, userId);
+      });
       messages += batch.emptied;
       files += batch.files;
       // The rows are gone for good: only now may their objects go; one refused waits (D-141).
@@ -183,6 +186,7 @@ export const eraseContent = async (
       }
     }
     await atomicallyOn(database)(async (transaction) => {
+      await holdWorkspace(transaction, workspaceId);
       // A report's copy of their words goes too, also of a message deleted before this, and what they wrote in reports (D-479).
       if (await tableExists(transaction, 'content_reports')) {
         await transaction

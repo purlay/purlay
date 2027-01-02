@@ -35,12 +35,8 @@ import { changeRole, removeMember } from '../../../modules/workspaces/members';
 import { chatWorkspaceChannels } from './workspace-channels';
 import { liveChannelScope } from './live-history';
 import { readBuilt } from '../messages/reader';
-import {
-  requireAttachmentById,
-  requireChannelById,
-  requireMessageById,
-  visibleChannelIds,
-} from './guard';
+import { requireAttachmentById } from './attachment-guard';
+import { requireChannelById, requireMessageById, visibleChannelIds } from './guard';
 import { noDepartures } from '../../../testing/departures';
 import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 

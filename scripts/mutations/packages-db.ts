@@ -1056,11 +1056,19 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/testing/watch-session-order.test.ts'],
   },
   {
-    id: 'session-order-lets-a-message-past-the-gate',
-    why: 'a new way to write a message forgets the gate, and removals are refused as busy again wherever it is used without a pause (D-139)',
+    id: 'session-order-lets-a-held-message-past-the-gate',
+    why: 'a message held before the gate is asked for passes every test, and is waited for in a circle (#3198)',
     file: 'packages/db/src/testing/session-order.ts',
-    find: '      A_NEW_MESSAGE.test(statement) ||\n',
-    replace: '',
+    find: '(READS_OF_A_MESSAGE.test(statement) &&',
+    replace: '(!READS_OF_A_MESSAGE.test(statement) &&',
+    tests: ['packages/db/src/testing/session-order.test.ts'],
+  },
+  {
+    id: 'session-order-lets-a-message-past-the-gate',
+    why: 'a new way to write of a message forgets the gate, and meets whoever ends a place in the workspace over its rows (#3198)',
+    file: 'packages/db/src/testing/session-order.ts',
+    find: '[...OF_PROJECTS, ...OF_A_MESSAGE]',
+    replace: '[...OF_PROJECTS]',
     tests: ['packages/db/src/testing/session-order.test.ts'],
   },
   {

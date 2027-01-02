@@ -16,7 +16,7 @@ import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';
 import { REACTIONS_PER_PERSON_MAX, type ReactionsResponse } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
-import { requireChannelMember, requireMessageById } from '../channels/guard';
+import { requireChannelMember, holdMessageById } from '../channels/guard';
 import { AppError } from '../../../platform/errors';
 import {
   NO_LOG,
@@ -124,7 +124,7 @@ export const setReaction = async (
   const { atomically, clock, bus, log = NO_LOG } = dependencies;
   const outcome = await atomically(async (transaction) => {
     await requireLiveSession(transaction, clock, caller.sessionId);
-    const { context } = await requireMessageById(transaction, caller.userId, messageId);
+    const { context } = await holdMessageById(transaction, caller.userId, messageId);
     await serialiseReactionsTo(transaction, messageId);
 
     let changed: boolean;

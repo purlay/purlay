@@ -385,7 +385,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     find: '  const { rest: memberships } = await holdSessionsWith(',
     replace:
       "  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n  const { rest: memberships } = await holdSessionsWith(",
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+    tests: ['apps/api/src/ingress/http/erasure-race.integration.test.ts'],
   },
   {
     id: 'erasure-names-the-person-in-the-address',

@@ -321,24 +321,39 @@ const afterHolding = (then: () => Promise<void>): Executor => {
   });
 };
 
+/** Longer than any wait of an act that keeps the order. */
+const HELD_UP_MS = 2_000;
+
 /**
  * The server's connections, with a session of the person's in somebody else's hand at every look. It is let go as the act lets
- * its own locks go, so the act is never held up for good.
+ * its own locks go, so the act is never held up for good. One that waits for it all the same is ended within
+ * `HELD_UP_MS`, and `done` lets go of whatever is still held: a broken order then fails this test and not the file's end.
  */
 const neverFree = (
   userId: string,
-): { readonly database: Executor; readonly looks: () => number } => {
+): {
+  readonly database: Executor;
+  readonly looks: () => number;
+  readonly done: () => Promise<void>;
+} => {
+  const url = new URL(cloned.connectionString);
+  url.searchParams.set('options', `-c lock_timeout=${String(HELD_UP_MS)}`);
+  const own = createDatabase({ connectionString: url.href, poolSize: 8 });
   const holds = new WeakSet<object>();
   let looks = 0;
-  let letGo = (): void => undefined;
+  const held = new Set<() => void>();
+  const letGo = (): void => {
+    for (const free of held) free();
+    held.clear();
+  };
   const taken = async (): Promise<void> => {
     looks += 1;
     const { sessionId } = await aDevice(userId);
-    const held = Promise.withResolvers<undefined>();
+    const taking = Promise.withResolvers<undefined>();
     const until = Promise.withResolvers<undefined>();
-    letGo = (): void => {
+    held.add(() => {
       until.resolve(undefined);
-    };
+    });
     void db
       .transaction()
       .execute(async (other) => {
@@ -348,13 +363,13 @@ const neverFree = (
           .where('id', '=', sessionId)
           .forShare()
           .execute();
-        held.resolve(undefined);
+        taking.resolve(undefined);
         await until.promise;
       })
-      .catch(held.reject);
-    await held.promise;
+      .catch(taking.reject);
+    await taking.promise;
   };
-  const database = pool.withPlugin({
+  const database = own.withPlugin({
     transformQuery: ({ node, queryId }) => {
       const text = JSON.stringify(node);
       if (node.kind === 'RawNode' && text.includes('rollback to savepoint')) letGo();
@@ -372,7 +387,11 @@ const neverFree = (
       return result;
     },
   });
-  return { database, looks: () => looks };
+  const done = async (): Promise<void> => {
+    letGo();
+    await own.destroy();
+  };
+  return { database, looks: () => looks, done };
 };
 
 /** More than the parameters one statement may bind. */
@@ -495,12 +514,12 @@ describe('integration: a session opened and used while the sessions of its perso
       .values({ user_id: userId, provider_id: 'github', account_id: userId })
       .execute();
     expect(await askForCode(person)).toBe(200);
-    const { database, looks } = neverFree(userId);
+    const { database, looks, done } = neverFree(userId);
     const busy = aLinkServer(database, { auth: { settings: WITH_GITHUB } });
     const answer = await call(busy, 'POST', '/api/me/sign-in/remove', {
       body: { provider: 'github', password: OLD },
       cookie: person.cookie,
-    });
+    }).finally(done);
 
     expect(answer.status).toBe(503);
     expect((await errorOf(answer)).code).toBe('DATABASE_UNAVAILABLE');
@@ -541,7 +560,8 @@ describe('integration: a session opened and used while the sessions of its perso
     '$name: beside sessions that keep being opened',
     async (ending) => {
       const failed: string[] = [];
-      for (let round = 0; round < TIMES; round += 1) {
+      // The first round that fails says it: each of the others would take the database a second to end.
+      for (let round = 0; round < TIMES && failed.length === 0; round += 1) {
         await sql`delete from rate_limits`.execute(db);
         const person = await aLinkPerson(server, 'ada', ending.account);
         const act = await ending.ready(person);

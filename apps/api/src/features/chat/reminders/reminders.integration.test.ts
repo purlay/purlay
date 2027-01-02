@@ -390,7 +390,7 @@ describe('integration: the message reminders of a suspended workspace (D-569)', 
     ).length;
   /** Due under a suspension, of a session that ends by `ending` meanwhile; lifted forty days later. */
   const overASuspension = async (
-    ending: 'runs out' | 'is revoked' | 'is gone',
+    ending: 'runs out' | 'is revoked' | 'is gone' | 'was a company’s',
     meanwhile?: (world: Awaited<ReturnType<typeof setup>>) => Promise<void>,
   ) => {
     const world = await armed();
@@ -406,6 +406,11 @@ describe('integration: the message reminders of a suspended workspace (D-569)', 
     if (ending === 'is revoked') await sessions.set({ revoked_at: after(1).now() }).execute();
     if (ending === 'is gone')
       await cloned.db.deleteFrom('sessions').where('id', '=', sessionId).execute();
+    // A company's session ends by more than time, and its row does not say which it was.
+    if (ending === 'was a company’s')
+      await sessions
+        .set({ company_workspace_id: world.room.workspaceId, expires_at: after(1).now() })
+        .execute();
     await meanwhile?.(world);
     await markLifted(cloned.db, world.room.workspaceId, after(40).now());
     const pass = { ...world.dependencies, clock: after(40.1) };
@@ -419,7 +424,7 @@ describe('integration: the message reminders of a suspended workspace (D-569)', 
   });
 
   test('one whose session was ended on purpose, or cannot say how, is neither told nor deleted', async () => {
-    for (const ending of ['is revoked', 'is gone'] as const)
+    for (const ending of ['is revoked', 'is gone', 'was a company’s'] as const)
       expect(await overASuspension(ending)).toEqual({ told: 0, kept: 1 });
   });
 

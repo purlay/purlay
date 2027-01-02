@@ -327,12 +327,14 @@ describe('integration: native directory provisioning', () => {
     const other = crypto.randomUUID();
     await markSuspended(clone.db, workspaceId, new Date());
     const refused = await call(f, 'GET', `Users/${resource}`);
-    expect([refused.status, refused.headers.get('content-type')]).toEqual([
-      503,
-      'application/scim+json',
-    ]);
+    expect([
+      refused.status,
+      refused.headers.get('content-type'),
+      refused.headers.get('retry-after'),
+    ]).toEqual([503, 'application/scim+json', '3600']);
     expect((await call(f, 'GET', 'Users')).status).toBe(503);
-    expect((await call(f, 'POST', 'Users', user(other))).status).toBe(503);
+    const change = await call(f, 'POST', 'Users', user(other));
+    expect([change.status, change.headers.get('retry-after')]).toEqual([503, '3600']);
     expect((await call(f, 'DELETE', `Users/${resource}`)).status).toBe(503);
     await markLifted(clone.db, workspaceId, new Date());
     expect((await call(f, 'GET', `Users/${resource}`)).status).toBe(200);

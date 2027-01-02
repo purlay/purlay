@@ -995,6 +995,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: [PRIORITY_TESTS],
   },
   {
+    id: 'purge-trusts-the-snapshot-before-the-gate',
+    why: 'a batch removes from a workspace suspended before its gate was got (D-569)',
+    file: 'apps/api/src/features/chat/messages/retention-purge.ts',
+    find: 'await throughGate(transaction, workspaceId, ask);\n  return (await ask(sql<boolean>`true`)) !== undefined;',
+    replace: 'return (await throughGate(transaction, workspaceId, ask)) !== undefined;',
+    tests: ['apps/api/src/features/chat/messages/retention-purge.integration.test.ts'],
+  },
+  {
     id: 'replay-includes-deleted-messages',
     why: 'a reconnect replays a message that was deleted',
     file: MESSAGES,
@@ -1019,6 +1027,14 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/reports/reports.integration.test.ts'],
   },
   {
+    id: 'reports-forgotten-in-a-suspended-workspace',
+    why: 'the night forgets the reports of a workspace suspended while it worked (D-569)',
+    file: 'apps/api/src/features/chat/messages/retention-purge.ts',
+    find: 'if (one === undefined || !(await stillRetainable(transaction, now, workspaceId))) return;',
+    replace: 'if (one === undefined) return;',
+    tests: ['apps/api/src/features/chat/messages/retention-purge.integration.test.ts'],
+  },
+  {
     id: 'resolve-root-not-locked',
     why: 'two people resolving at once both find the thread open: the later overwrites who resolved it and is told twice',
     file: 'apps/api/src/features/chat/messages/threads.ts',
@@ -1038,8 +1054,8 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
     id: 'retention-batch-goes-on-while-suspended',
     why: 'a night that had begun goes on deleting a workspace that has been suspended',
     file: 'apps/api/src/features/chat/messages/retention-purge.ts',
-    find: '        .where(retainableWorkspace(now))\n        .where(gate)\n',
-    replace: '        .where(gate)\n',
+    find: '      .where(retainableWorkspace(now))\n      .where(gate)\n',
+    replace: '      .where(gate)\n',
     tests: ['apps/api/src/features/chat/messages/retention-purge.integration.test.ts'],
   },
   {

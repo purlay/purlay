@@ -291,6 +291,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
+    id: 'ended-guest-s-reminder-goes-with-the-lift',
+    why: 'an ended guest’s reminder is cancelled in the week the owner has to extend the guest (D-569)',
+    file: 'apps/api/src/features/chat/reminders/delivery.ts',
+    find: 'or not exists (\n    select 1 from workspace_members',
+    replace: 'or true or not exists (\n    select 1 from workspace_members',
+    tests: ['apps/api/src/features/chat/reminders/reminders.integration.test.ts'],
+  },
+  {
     id: 'export-bound-reads-the-old-column',
     why: 'the export’s people bound reads an attachment’s own message_id again (D-250)',
     file: 'apps/api/src/features/chat/export.ts',
@@ -935,11 +943,19 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/ws/departed-subscribe.integration.test.ts'],
   },
   {
-    id: 'reminder-lost-while-suspended',
-    why: 'a suspension that comes after the listing uses a reminder up with nobody to read it',
+    id: 'reminder-lost-with-a-session-that-ran-out',
+    why: 'a reminder whose session ran out under a suspension is deleted unsaid at the lift (D-569)',
     file: 'apps/api/src/features/chat/reminders/delivery.ts',
-    find: "        .where(inWorkspaceThat(sql`${listed.workspace_id}`, openWorkspace('workspaces')))\n",
-    replace: '',
+    find: "if (row.missed && error.body.code === 'UNAUTHENTICATED') {",
+    replace: 'if (row.missed && !row.missed) {',
+    tests: ['apps/api/src/features/chat/reminders/reminders.integration.test.ts'],
+  },
+  {
+    id: 'reminder-told-for-a-session-ended-on-purpose',
+    why: 'a reminder of a session that was revoked, or is gone, is told after the lift (D-569, D-310)',
+    file: 'apps/api/src/features/chat/reminders/delivery.ts',
+    find: 'if (!(await sourceEndedByTimeAlone(transaction, source))) return skipped;',
+    replace: 'void sourceEndedByTimeAlone;',
     tests: ['apps/api/src/features/chat/reminders/reminders.integration.test.ts'],
   },
   {
@@ -1278,6 +1294,14 @@ export const API_CHAT: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/scheduled/delivery.ts',
     find: '    if (isAway(error)) throw error;\n',
     replace: '',
+    tests: ['apps/api/src/features/chat/scheduled/scheduled.integration.test.ts'],
+  },
+  {
+    id: 'scheduled-missed-told-the-session-s-reason',
+    why: 'a message whose time passed under a suspension fails with its session’s reason (D-569)',
+    file: 'apps/api/src/features/chat/scheduled/delivery.ts',
+    find: 'if (row?.missed === true)',
+    replace: 'if (row?.missed === undefined)',
     tests: ['apps/api/src/features/chat/scheduled/scheduled.integration.test.ts'],
   },
   {

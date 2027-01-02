@@ -308,6 +308,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/module-kit/registry.test.ts'],
   },
   {
+    id: 'claim-trusts-the-snapshot-before-the-gate',
+    why: 'a worker’s claim does not see a suspension committed before its gate was got (D-569)',
+    file: 'apps/api/src/platform/workspace-standing.ts',
+    find: '.where(openWorkspace())\n    .executeTakeFirst();',
+    replace: '.executeTakeFirst();',
+    tests: ['apps/api/src/features/chat/reminders/reminders.integration.test.ts'],
+  },
+  {
     id: 'company-capture-current-proof-ignored',
     why: 'A retired company source must not capture another occurrence for its old subscription.',
     file: 'apps/api/src/platform/push-work.ts',
@@ -2973,6 +2981,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: '    problems.push(...vapidProblems(config.VAPID_PUBLIC_KEY, config.VAPID_PRIVATE_KEY));\n',
     replace: '',
     tests: ['apps/api/src/platform/config.test.ts'],
+  },
+  {
+    id: 'visit-trusts-the-snapshot-before-the-gate',
+    why: 'a worker’s visit runs in a workspace suspended before its gate was got (D-569)',
+    file: 'apps/api/src/platform/ports/module-seams.ts',
+    find: 'if (!(await ask(workspaceGateTried(workspaceId))))',
+    replace: 'if (await ask(workspaceGateTried(workspaceId))) return true;\n  else',
+    tests: ['apps/api/src/modules/inbox/module-seams.integration.test.ts'],
   },
   {
     id: 'wait-for-migrations-checks-history-of-every-set',

@@ -232,7 +232,8 @@ makes no network request to a link's target.
 
 While the server's administrator has a workspace suspended, and for seven days after the lift, nothing in it is removed by
 age: its history past the window, its trash, its scheduled messages that failed or were sent, what an ended guest left, its
-reports and its notices (D-569). Logs of calls and exports go on by their own ages.
+reports and its notices (D-569). Uploads nobody sent still go after a day (`sweep:orphans`), and logs of calls and exports
+go on by their own ages.
 
 1. **Who sets it:** an owner of the workspace, in the workspace menu, "Keep history…" — forever, or a
    window of whole days within D-139 §4's bounds. Shortening it says, before it is saved, what will be

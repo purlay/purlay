@@ -1970,6 +1970,8 @@ export interface WorkspaceQuotas {
 export interface Workspaces {
   access_policy_epoch: Generated<Int8>;
   avatar_url: string | null;
+  console_deletion_at: Timestamp | null;
+  console_deletion_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   deleted_at: Timestamp | null;
@@ -1982,6 +1984,10 @@ export interface Workspaces {
   slug: string;
   storage_quota_bytes: Generated<Int8>;
   storage_used_bytes: Generated<Int8>;
+  suspended_at: Timestamp | null;
+  suspended_by: string | null;
+  suspension_lifted_at: Timestamp | null;
+  suspension_reason: string | null;
   time_zone: string | null;
   updated_at: Generated<Timestamp>;
   urgent_messages_enabled: Generated<boolean>;

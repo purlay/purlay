@@ -1068,6 +1068,24 @@ CREATE TABLE workspaces (
     -- When its content was gone. The row stays, a tombstone with its name, for the trails that refer
     -- to it (I-9). (0071)
     purged_at   TIMESTAMPTZ,
+    -- Closed by the server's administrator to everybody in it, with the reason those in it read; all three NULL again once it
+    -- is lifted, and when that was. An erased account keeps its row, without a name (D-139), so `suspended_by` stays too and
+    -- the console names nobody then. (D-569, 0148)
+    suspended_at          TIMESTAMPTZ,
+    suspended_by          UUID,
+    suspension_reason     TEXT,
+    suspension_lifted_at  TIMESTAMPTZ,
+    -- For a deletion asked for from the server's console; nothing writes them yet. (0148)
+    console_deletion_at   TIMESTAMPTZ,
+    console_deletion_by   UUID,
+
+    CONSTRAINT workspaces_suspended_by_fkey FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT workspaces_console_deletion_by_fkey
+        FOREIGN KEY (console_deletion_by) REFERENCES users(id) ON DELETE SET NULL,
+    -- A suspension has its reason, and a reason its suspension. (0148)
+    CONSTRAINT workspaces_suspension_has_a_reason CHECK ((suspended_at IS NULL) = (suspension_reason IS NULL)),
+    CONSTRAINT workspaces_suspension_reason_bounded
+        CHECK (char_length(suspension_reason) BETWEEN 1 AND 200 AND suspension_reason = btrim(suspension_reason)),
 
     CONSTRAINT storage_used_non_negative CHECK (storage_used_bytes >= 0),
     CONSTRAINT workspaces_access_policy_epoch_check CHECK (access_policy_epoch >= 0),
@@ -1090,6 +1108,8 @@ CREATE TABLE workspaces (
 -- The foreign key's index (see §6.2).
 CREATE INDEX idx_workspaces_created_by ON workspaces (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX idx_workspaces_access_policy_epoch ON workspaces (access_policy_epoch);
+CREATE INDEX idx_workspaces_suspended_by ON workspaces (suspended_by) WHERE suspended_by IS NOT NULL;
+CREATE INDEX idx_workspaces_console_deletion_by ON workspaces (console_deletion_by) WHERE console_deletion_by IS NOT NULL;
 ```
 
 ### 4.2. `workspace_members`
@@ -5784,6 +5804,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0145_last_sign_in.sql  accounts.last_sign_in_at and users.email_sign_in_at: when each way into an account last signed in; nullable, old rows stay NULL, undone by dropping both  (D-562)
 0146_email_changes.sql  email_changes: a change of a person's own address that waits for its letter to be opened; undone by dropping it  (D-565)
 0147_passkeys.sql  passkeys, and `passkey` among the ways a session was opened; undone by dropping the table, the wider check stays  (D-566)
+0148_workspace_suspension.sql  workspaces.suspended_at, suspended_by, suspension_reason and suspension_lifted_at, and console_deletion_at and console_deletion_by for a later part of #2518; nullable, undone by dropping the six once nothing is suspended  (D-569)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

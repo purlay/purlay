@@ -17,11 +17,17 @@
 11. **What is still owed is a list in the code** (`testing/suspension-doors.ts`), by the part of #2518 that brings it. Its test reads the jobs, the workers, the repeating timers and the frames from the source, so a new one fails until it is decided. `bun run release` refuses while one is owed: with half of it a reminder would be deleted while nobody can read it. Nothing in the web offers the act until then.
 12. **What runs by itself stands still.** A scheduled message and a reminder wait; a message whose time passed meanwhile is
     not sent at the lift, since its words may be for a day long gone: it fails with `WORKSPACE_SUSPENDED` and its author may
-    send it. No urgent repeat, item, item reminder, date check, return or outgoing webhook; no push. Incoming webhooks and
+    send it. That is its reason also where the session that
+    scheduled it ran out meanwhile. A reminder that fell due meanwhile is told after the lift, also where the session it was
+    set in merely ran out: its row is still there, unrevoked and no company's. Where the data cannot say how it ended
+    (revoked, a company's, or the row is gone, as the hourly sweep of expired sessions leaves it) the reminder is neither
+    told nor deleted and stays in its person's list, as does one that cannot be opened without a session (D-310). An ended
+    guest's reminder is not touched in the week after the lift. No urgent repeat, item, item reminder, date check, return or outgoing webhook; no push. Incoming webhooks and
     feeds are not found. The directory is answered `503`, to a read as to a change, so that it asks again. Nothing is removed
     by age, the sweep of ended guests included: an owner has the week after the lift to extend one. A report's letter goes to
-    the server's administrator alone. The modules' workers ask once more behind the workspace's gate, in `inWorkspace`, in the
-    statement that took the gate. Going on: facts already in the outbox and what they tell, and the GitHub App's deliveries,
+    the server's administrator alone. The modules' workers ask once more behind the workspace's gate, in `inWorkspace`, as do the
+    claim of a reminder and of a scheduled message and each removal of a night: in a statement of its own once the gate is
+    got, since one statement reads one snapshot, taken before it. One query more for each act, none for a quiet night. Going on: facts already in the outbox and what they tell, and the GitHub App's deliveries,
     which GitHub does not send twice.
 
 **In the database** (0148): six nullable columns on `workspaces`. Two of them (`console_deletion_at`, `console_deletion_by`) are for the administrator's own deletion, which comes later, so that the table is changed once.

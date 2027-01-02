@@ -60,6 +60,23 @@ export type ButtonVariant = keyof typeof variantClasses;
 export const buttonStyle = (variant: ButtonVariant): string =>
   cn(baseClasses, heightClasses, variantClasses[variant]);
 
+/**
+ * The block a button will take while what holds it is loading: the button's own box around its own label, unseen, so
+ * it is as wide and as tall as the button will be. Nothing to press, and nothing read.
+ */
+export const ButtonStandIn = ({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className={cn(baseClasses, heightClasses, 'border-transparent bg-surface-200')}
+  >
+    <span className="invisible">{children}</span>
+  </span>
+);
+
 export interface ButtonProps extends Omit<React.ComponentPropsWithRef<'button'>, 'children'> {
   readonly variant?: ButtonVariant;
   /** A glyph before the label. Decorative: the label says what the button does. */
